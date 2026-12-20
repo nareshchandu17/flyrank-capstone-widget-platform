@@ -119,8 +119,8 @@ describe("public submission endpoint", () => {
       statuses.push(res.status);
     }
 
-    expect(statuses.filter((s) => s === 201).length).toBeLessThanOrEqual(20);
-    expect(statuses.filter((s) => s === 429)).not.toHaveLength(0);
+    expect(statuses.filter((s) => s === 201)).toHaveLength(10);
+    expect(statuses.filter((s) => s === 429)).toHaveLength(15);
 
     const otherIpRes = await request(app)
       .post("/api/submissions")

@@ -1,15 +1,29 @@
 import { Router } from "express";
 import { asyncHandler } from "@/lib/asyncHandler";
-import { perIpLimiter, perWidgetLimiter } from "@/middleware/rateLimiter";
+import { createRateLimiter } from "@/lib/rateLimit";
 import { createSubmissionSchema } from "./schema";
 import { submitToWidget } from "./service";
 
 export const submissionsRouter = Router();
 
+const submissionRateLimiter = createRateLimiter({
+  limit: 10,
+  windowSeconds: 60,
+  prefix: "submissions",
+  keyGenerator: (req) => {
+    const widgetId = req.params.widgetId || req.body?.widgetId || "global";
+    const forwardedFor = req.headers["x-forwarded-for"];
+    const ip =
+      (typeof forwardedFor === "string" ? forwardedFor.split(",")[0]?.trim() : undefined) ||
+      req.ip ||
+      "unknown";
+    return `${widgetId}:${ip}`;
+  },
+});
+
 submissionsRouter.post(
   "/",
-  perIpLimiter,
-  perWidgetLimiter,
+  submissionRateLimiter,
   asyncHandler(async (req, res) => {
     const input = createSubmissionSchema.parse(req.body);
     const result = await submitToWidget(input, req.ip ?? "unknown");
