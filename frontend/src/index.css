@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+/* Class-based dark mode (Tailwind v4 defaults to prefers-color-scheme) --
+   ThemeContext toggles .dark on <html>, so every dark: utility below
+   responds to that instead of only the OS setting. */
+@custom-variant dark (&:is(.dark, .dark *));
+
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* Anchor targets (landing page sections) sit under the fixed navbar —
+   without this, #features etc. would land flush against it. */
+#features,
+#templates,
+#faq {
+  scroll-margin-top: 88px;
+}
+
+body {
+  margin: 0;
+  @apply bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
+}

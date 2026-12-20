@@ -1,0 +1,32 @@
+import "dotenv/config";
+import { z } from "zod";
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  PORT: z.coerce.number().default(4000),
+  DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
+  JWT_SECRET: z.string().min(16, "JWT_SECRET must be at least 16 characters"),
+  JWT_EXPIRES_IN: z.string().default("7d"),
+  FRONTEND_URL: z.string().default("http://localhost:5173"),
+  PUBLIC_API_URL: z.string().default("http://localhost:4000"),
+
+  RATE_LIMIT_WINDOW_MS: z.coerce.number().default(60_000),
+  RATE_LIMIT_MAX_PER_IP: z.coerce.number().default(20),
+  RATE_LIMIT_MAX_PER_WIDGET: z.coerce.number().default(60),
+
+  GEO_PROVIDER_TIMEOUT_MS: z.coerce.number().default(2000),
+  SMTP_HOST: z.string().default("localhost"),
+  SMTP_PORT: z.coerce.number().default(1025),
+  SMTP_FROM: z.string().default("no-reply@widget-platform.local"),
+});
+
+function loadEnv() {
+  const parsed = envSchema.safeParse(process.env);
+  if (!parsed.success) {
+    console.error("Invalid environment configuration:", parsed.error.flatten().fieldErrors);
+    process.exit(1);
+  }
+  return parsed.data;
+}
+
+export const env = loadEnv();

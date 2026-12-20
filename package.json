@@ -1,0 +1,27 @@
+{
+  "name": "flyrank-capstone-widget-platform",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Embeddable widget & lead-capture platform — FlyRank Backend Track capstone",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev:backend": "npm run dev --workspace backend",
+    "dev:frontend": "npm run dev --workspace frontend",
+    "dev:customer-site": "npx serve customer-site -l 5500",
+    "build": "npm run build --workspace backend && npm run build --workspace frontend",
+    "test": "npm run test --workspace backend && npm run test --workspace frontend",
+    "lint": "npm run lint --workspace backend && npm run lint --workspace frontend"
+  },
+  "license": "MIT",
+  "allowScripts": {
+    "@prisma/client@6.19.3": true,
+    "@prisma/engines@6.19.3": true,
+    "prisma@6.19.3": true,
+    "esbuild@0.24.2": true,
+    "esbuild@0.28.1": true,
+    "esbuild@0.21.5": true
+  }
+}
