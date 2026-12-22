@@ -2,7 +2,7 @@ import { AppError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { enrichIp } from "@/modules/enrichment/enrich";
 import { notifySubmissionSafely } from "@/modules/notifications/service";
-import { scheduleSpamClassification } from "@/modules/ai/spamClassifier";
+import { scheduleSubmissionTriage } from "@/modules/ai/submissionPipeline";
 import { findActiveWidgetWithTenantById } from "@/modules/widgets/repository";
 import type { WidgetField } from "@/modules/widgets/schema";
 import * as submissionRepository from "./repository";
@@ -55,11 +55,14 @@ export async function submitToWidget(input: CreateSubmissionInput, ip: string): 
     city: geo.city,
   });
 
-  // Non-blocking async two-stage spam classification (heuristics -> Gemini Flash-Lite).
-  // Runs AFTER the honeypot early return so honeypot drops never consume AI quota.
-  scheduleSpamClassification({
+  // Unified non-blocking post-submission triage pipeline:
+  // 1. Two-stage spam check (heuristics -> Gemini Flash-Lite)
+  // 2. Strict spam gate (never scores or drafts replies for spam)
+  // 3. Lead-intent scoring + personalized reply auto-drafting
+  scheduleSubmissionTriage({
     submissionId: submission.id,
     tenantId: widget.tenantId,
+    tenantName: widget.tenant.name,
     widgetTitle: widget.title,
     widgetType: widget.type,
     data: input.data,

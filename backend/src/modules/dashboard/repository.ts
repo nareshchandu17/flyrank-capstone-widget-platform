@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import type { SpamFilter } from "./schema";
+import type { IntentFilter, SpamFilter } from "./schema";
 
 export function countTotalSubmissions(tenantId: string, widgetId?: string) {
   return prisma.submission.count({ where: { tenantId, ...(widgetId ? { widgetId } : {}) } });
@@ -91,11 +91,34 @@ export async function getSubmissionSpamCounts(tenantId: string, widgetId?: strin
   };
 }
 
+export async function getSubmissionIntentCounts(tenantId: string, widgetId?: string) {
+  const baseWhere = {
+    tenantId,
+    aiFlaggedSpam: false,
+    ...(widgetId ? { widgetId } : {}),
+  };
+
+  const [high, medium, low, unscored] = await Promise.all([
+    prisma.submission.count({ where: { ...baseWhere, aiIntent: "HIGH" } }),
+    prisma.submission.count({ where: { ...baseWhere, aiIntent: "MEDIUM" } }),
+    prisma.submission.count({ where: { ...baseWhere, aiIntent: "LOW" } }),
+    prisma.submission.count({ where: { ...baseWhere, aiIntent: null } }),
+  ]);
+
+  return {
+    HIGH: high,
+    MEDIUM: medium,
+    LOW: low,
+    unscored,
+  };
+}
+
 interface ListSubmissionsParams {
   tenantId: string;
   widgetId?: string;
   q?: string;
   spam: SpamFilter;
+  intent: IntentFilter;
   page: number;
   pageSize: number;
 }
@@ -112,16 +135,35 @@ interface RawSubmissionRow {
   aiSpamCategory: string | null;
   aiSpamReason: string | null;
   aiSpamCheckedAt: Date | null;
+  aiIntent: string | null;
+  aiIntentScore: number | null;
+  aiIntentReason: string | null;
+  aiDraftSubject: string | null;
+  aiDraftReply: string | null;
+  aiDraftTone: string | null;
+  aiIntentCheckedAt: Date | null;
   createdAt: Date;
 }
 
-export async function listSubmissions({ tenantId, widgetId, q, spam, page, pageSize }: ListSubmissionsParams) {
+export async function listSubmissions({
+  tenantId,
+  widgetId,
+  q,
+  spam,
+  intent,
+  page,
+  pageSize,
+}: ListSubmissionsParams) {
   if (!q) {
     const where: Prisma.SubmissionWhereInput = {
       tenantId,
       ...(widgetId ? { widgetId } : {}),
       ...(spam === "clean" ? { aiFlaggedSpam: false } : {}),
       ...(spam === "spam" ? { aiFlaggedSpam: true } : {}),
+      ...(intent === "HIGH" || intent === "MEDIUM" || intent === "LOW"
+        ? { aiIntent: intent }
+        : {}),
+      ...(intent === "unscored" ? { aiIntent: null } : {}),
     };
     const [items, total] = await Promise.all([
       prisma.submission.findMany({
@@ -144,6 +186,12 @@ export async function listSubmissions({ tenantId, widgetId, q, spam, page, pageS
       : spam === "spam"
         ? Prisma.sql`AND s."aiFlaggedSpam" = true`
         : Prisma.empty;
+  const intentFilter =
+    intent === "HIGH" || intent === "MEDIUM" || intent === "LOW"
+      ? Prisma.sql`AND s."aiIntent" = ${intent}`
+      : intent === "unscored"
+        ? Prisma.sql`AND s."aiIntent" IS NULL`
+        : Prisma.empty;
 
   const matchClause = Prisma.sql`(
     s.data::text ILIKE ${pattern}
@@ -157,10 +205,11 @@ export async function listSubmissions({ tenantId, widgetId, q, spam, page, pageS
       SELECT
         s.id, s."widgetId", w.title AS "widgetTitle", s.data, s.country, s.city,
         s."aiSpamScore", s."aiFlaggedSpam", s."aiSpamCategory", s."aiSpamReason", s."aiSpamCheckedAt",
+        s."aiIntent", s."aiIntentScore", s."aiIntentReason", s."aiDraftSubject", s."aiDraftReply", s."aiDraftTone", s."aiIntentCheckedAt",
         s."createdAt"
       FROM "Submission" s
       JOIN "Widget" w ON w.id = s."widgetId"
-      WHERE s."tenantId" = ${tenantId} ${widgetFilter} ${spamFilter} AND ${matchClause}
+      WHERE s."tenantId" = ${tenantId} ${widgetFilter} ${spamFilter} ${intentFilter} AND ${matchClause}
       ORDER BY s."createdAt" DESC
       LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
     `,
@@ -168,7 +217,7 @@ export async function listSubmissions({ tenantId, widgetId, q, spam, page, pageS
       SELECT COUNT(*)::bigint AS count
       FROM "Submission" s
       JOIN "Widget" w ON w.id = s."widgetId"
-      WHERE s."tenantId" = ${tenantId} ${widgetFilter} ${spamFilter} AND ${matchClause}
+      WHERE s."tenantId" = ${tenantId} ${widgetFilter} ${spamFilter} ${intentFilter} AND ${matchClause}
     `,
   ]);
 
@@ -183,6 +232,13 @@ export async function listSubmissions({ tenantId, widgetId, q, spam, page, pageS
     aiSpamCategory: r.aiSpamCategory,
     aiSpamReason: r.aiSpamReason,
     aiSpamCheckedAt: r.aiSpamCheckedAt,
+    aiIntent: r.aiIntent,
+    aiIntentScore: r.aiIntentScore,
+    aiIntentReason: r.aiIntentReason,
+    aiDraftSubject: r.aiDraftSubject,
+    aiDraftReply: r.aiDraftReply,
+    aiDraftTone: r.aiDraftTone,
+    aiIntentCheckedAt: r.aiIntentCheckedAt,
     createdAt: r.createdAt,
     widget: { title: r.widgetTitle },
   }));

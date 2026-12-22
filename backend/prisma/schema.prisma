@@ -79,18 +79,25 @@ model Submission {
   country       String?
   city          String?
   isSpam        Boolean  @default(false)
-  aiIntent        String? // "HIGH" | "MEDIUM" | "LOW"
+  aiIntent          String? // "HIGH" | "MEDIUM" | "LOW"
+  aiIntentScore     Float? // 0.0 to 1.0
+  aiIntentReason    String? // Short rationale (<= 180 chars)
+  aiDraftSubject    String? // Personalized email subject (<= 120 chars)
+  aiDraftReply      String? // Editable plain-text email draft
+  aiDraftTone       String? // "professional" | "friendly" | "concise"
+  aiIntentCheckedAt DateTime? // Null if skipped/failed/pending or gated as spam
+
   aiSpamScore     Float? // 0.0 to 1.0
   aiFlaggedSpam   Boolean   @default(false)
   aiSpamCategory  String? // "clean" | "gibberish" | "promotional" | "phishing" | "bot_abuse" | "abusive" | "manual"
   aiSpamReason    String? // Short human-readable explanation (<= 160 chars)
   aiSpamCheckedAt DateTime? // Null if skipped/failed/pending; timestamp once evaluated
-  aiDraftReply    String?
   createdAt       DateTime  @default(now())
 
   @@index([widgetId, createdAt])
   @@index([tenantId, createdAt])
   @@index([tenantId, aiFlaggedSpam, createdAt])
+  @@index([tenantId, aiFlaggedSpam, aiIntent, createdAt])
 }
 
 model AiUsageLog {

@@ -49,6 +49,9 @@ export interface Tenant {
 }
 
 export type SpamFilter = "clean" | "spam" | "all";
+export type LeadIntentLevel = "HIGH" | "MEDIUM" | "LOW";
+export type IntentFilter = "all" | LeadIntentLevel | "unscored";
+export type DraftTone = "professional" | "friendly" | "concise";
 
 export type SpamCategory =
   | "clean"
@@ -65,6 +68,13 @@ export interface SubmissionSpamCounts {
   spam: number;
 }
 
+export interface SubmissionIntentCounts {
+  HIGH: number;
+  MEDIUM: number;
+  LOW: number;
+  unscored: number;
+}
+
 export interface Submission {
   id: string;
   widgetId: string;
@@ -77,6 +87,13 @@ export interface Submission {
   aiSpamCategory?: SpamCategory | null;
   aiSpamReason?: string | null;
   aiSpamCheckedAt?: string | null;
+  aiIntent?: LeadIntentLevel | null;
+  aiIntentScore?: number | null;
+  aiIntentReason?: string | null;
+  aiDraftSubject?: string | null;
+  aiDraftReply?: string | null;
+  aiDraftTone?: DraftTone | null;
+  aiIntentCheckedAt?: string | null;
   createdAt: string;
 }
 

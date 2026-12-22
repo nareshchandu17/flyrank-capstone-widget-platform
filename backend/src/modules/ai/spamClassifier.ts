@@ -202,4 +202,6 @@ export async function waitForPendingSpamChecks(): Promise<void> {
   while (pendingSpamChecks.size > 0) {
     await Promise.allSettled(Array.from(pendingSpamChecks));
   }
+  const { waitForPendingSubmissionPipelines } = await import("./submissionPipeline");
+  await waitForPendingSubmissionPipelines();
 }

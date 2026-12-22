@@ -1,8 +1,11 @@
 import { AppError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
+import type { DraftTone } from "@/modules/ai/leadIntentSchemas";
+import { analyzeSubmissionLeadIntent } from "@/modules/ai/leadIntentService";
 import { classifySubmissionSpam } from "@/modules/ai/spamClassifier";
+import { scheduleLeadIntentAnalysis } from "@/modules/ai/submissionPipeline";
 import * as dashboardRepository from "./repository";
-import type { SpamFilter } from "./schema";
+import type { IntentFilter, SpamFilter } from "./schema";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -22,6 +25,13 @@ function serializeSubmission(s: {
   aiSpamCategory: string | null;
   aiSpamReason: string | null;
   aiSpamCheckedAt: Date | null;
+  aiIntent: string | null;
+  aiIntentScore: number | null;
+  aiIntentReason: string | null;
+  aiDraftSubject: string | null;
+  aiDraftReply: string | null;
+  aiDraftTone: string | null;
+  aiIntentCheckedAt: Date | null;
   createdAt: Date;
 }) {
   return {
@@ -36,6 +46,13 @@ function serializeSubmission(s: {
     aiSpamCategory: s.aiSpamCategory,
     aiSpamReason: s.aiSpamReason,
     aiSpamCheckedAt: s.aiSpamCheckedAt,
+    aiIntent: s.aiIntent,
+    aiIntentScore: s.aiIntentScore,
+    aiIntentReason: s.aiIntentReason,
+    aiDraftSubject: s.aiDraftSubject,
+    aiDraftReply: s.aiDraftReply,
+    aiDraftTone: s.aiDraftTone,
+    aiIntentCheckedAt: s.aiIntentCheckedAt,
     createdAt: s.createdAt,
   };
 }
@@ -88,12 +105,14 @@ export async function getSubmissions(
   widgetId: string | undefined,
   q: string | undefined,
   spam: SpamFilter,
+  intent: IntentFilter,
   page: number,
   pageSize: number,
 ) {
-  const [{ items, total }, counts] = await Promise.all([
-    dashboardRepository.listSubmissions({ tenantId, widgetId, q, spam, page, pageSize }),
+  const [{ items, total }, counts, intentCounts] = await Promise.all([
+    dashboardRepository.listSubmissions({ tenantId, widgetId, q, spam, intent, page, pageSize }),
     dashboardRepository.getSubmissionSpamCounts(tenantId, widgetId),
+    dashboardRepository.getSubmissionIntentCounts(tenantId, widgetId),
   ]);
   return {
     items: items.map(serializeSubmission),
@@ -101,6 +120,7 @@ export async function getSubmissions(
     page,
     pageSize,
     counts,
+    intentCounts,
   };
 }
 
@@ -111,6 +131,16 @@ export async function setSubmissionSpamOverride(params: {
 }) {
   const existing = await prisma.submission.findFirst({
     where: { id: params.submissionId, tenantId: params.tenantId },
+    include: {
+      widget: {
+        select: {
+          id: true,
+          title: true,
+          type: true,
+          tenant: { select: { name: true } },
+        },
+      },
+    },
   });
 
   if (!existing) {
@@ -130,6 +160,19 @@ export async function setSubmissionSpamOverride(params: {
     },
     include: { widget: { select: { title: true } } },
   });
+
+  // Auto-score rescued leads that were previously gated by the spam filter
+  if (!params.isSpam && !existing.aiIntentCheckedAt) {
+    scheduleLeadIntentAnalysis({
+      submissionId: existing.id,
+      tenantId: params.tenantId,
+      tenantName: existing.widget.tenant?.name,
+      widgetTitle: existing.widget.title,
+      widgetType: existing.widget.type,
+      data: (existing.data as Record<string, unknown>) ?? {},
+      tone: "professional",
+    });
+  }
 
   return serializeSubmission(updated);
 }
@@ -179,4 +222,101 @@ export async function recheckSubmissionSpam(params: {
   });
 
   return { submission: serializeSubmission(updated), outcome };
+}
+
+export async function regenerateSubmissionDraft(params: {
+  tenantId: string;
+  submissionId: string;
+  tone: DraftTone;
+}) {
+  const existing = await prisma.submission.findFirst({
+    where: { id: params.submissionId, tenantId: params.tenantId },
+    include: {
+      widget: {
+        select: {
+          id: true,
+          title: true,
+          type: true,
+          tenant: { select: { name: true } },
+        },
+      },
+    },
+  });
+
+  if (!existing) {
+    throw new AppError(404, "SUBMISSION_NOT_FOUND", "Submission not found");
+  }
+
+  if (existing.aiFlaggedSpam) {
+    throw new AppError(
+      409,
+      "SPAM_SUBMISSION",
+      "Mark this submission as Not Spam before generating a lead reply draft.",
+    );
+  }
+
+  const outcome = await analyzeSubmissionLeadIntent({
+    submissionId: existing.id,
+    tenantId: params.tenantId,
+    tenantName: existing.widget.tenant?.name,
+    widgetTitle: existing.widget.title,
+    widgetType: existing.widget.type,
+    data: (existing.data as Record<string, unknown>) ?? {},
+    tone: params.tone,
+  });
+
+  if (outcome.source === "skipped") {
+    if (outcome.skipReason === "budget_exceeded") {
+      throw new AppError(
+        429,
+        "AI_QUOTA_EXCEEDED",
+        "Daily AI quota reached. You can still write or edit the reply manually.",
+      );
+    }
+    if (outcome.skipReason === "disabled") {
+      throw new AppError(
+        503,
+        "AI_DISABLED",
+        "AI lead drafting is not configured on this server.",
+      );
+    }
+    throw new AppError(
+      502,
+      "AI_GENERATION_FAILED",
+      "AI could not generate a reply draft right now. Please try again.",
+    );
+  }
+
+  const updated = await prisma.submission.findUniqueOrThrow({
+    where: { id: existing.id },
+    include: { widget: { select: { title: true } } },
+  });
+
+  return { submission: serializeSubmission(updated), outcome };
+}
+
+export async function saveSubmissionDraftEdits(params: {
+  tenantId: string;
+  submissionId: string;
+  draftSubject: string;
+  draftReply: string;
+}) {
+  const existing = await prisma.submission.findFirst({
+    where: { id: params.submissionId, tenantId: params.tenantId },
+  });
+
+  if (!existing) {
+    throw new AppError(404, "SUBMISSION_NOT_FOUND", "Submission not found");
+  }
+
+  const updated = await prisma.submission.update({
+    where: { id: existing.id },
+    data: {
+      aiDraftSubject: params.draftSubject,
+      aiDraftReply: params.draftReply,
+    },
+    include: { widget: { select: { title: true } } },
+  });
+
+  return serializeSubmission(updated);
 }

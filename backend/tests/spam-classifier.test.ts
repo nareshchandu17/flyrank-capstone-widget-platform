@@ -140,7 +140,8 @@ describe("Semantic spam classification pipeline (End-to-End)", () => {
     expect(res.status).toBe(201);
     await waitForPendingSpamChecks();
 
-    expect(generateContent).toHaveBeenCalledTimes(1);
+    // Clean lead chains into Stage 3 lead_intent after spam_check (2 calls total)
+    expect(generateContent).toHaveBeenCalledTimes(2);
 
     const stored = await prisma.submission.findFirst({ where: { widgetId: widget.id } });
     expect(stored?.aiFlaggedSpam).toBe(false);
