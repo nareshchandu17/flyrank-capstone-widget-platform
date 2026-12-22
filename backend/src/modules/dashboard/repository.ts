@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import type { SpamFilter } from "./schema";
 
 export function countTotalSubmissions(tenantId: string, widgetId?: string) {
   return prisma.submission.count({ where: { tenantId, ...(widgetId ? { widgetId } : {}) } });
@@ -72,10 +73,29 @@ export async function geoBreakdown(tenantId: string) {
     .sort((a, b) => b.count - a.count);
 }
 
+export async function getSubmissionSpamCounts(tenantId: string, widgetId?: string) {
+  const baseWhere = {
+    tenantId,
+    ...(widgetId ? { widgetId } : {}),
+  };
+
+  const [cleanCount, spamCount] = await Promise.all([
+    prisma.submission.count({ where: { ...baseWhere, aiFlaggedSpam: false } }),
+    prisma.submission.count({ where: { ...baseWhere, aiFlaggedSpam: true } }),
+  ]);
+
+  return {
+    all: cleanCount + spamCount,
+    clean: cleanCount,
+    spam: spamCount,
+  };
+}
+
 interface ListSubmissionsParams {
   tenantId: string;
   widgetId?: string;
   q?: string;
+  spam: SpamFilter;
   page: number;
   pageSize: number;
 }
@@ -87,12 +107,22 @@ interface RawSubmissionRow {
   data: unknown;
   country: string | null;
   city: string | null;
+  aiSpamScore: number | null;
+  aiFlaggedSpam: boolean;
+  aiSpamCategory: string | null;
+  aiSpamReason: string | null;
+  aiSpamCheckedAt: Date | null;
   createdAt: Date;
 }
 
-export async function listSubmissions({ tenantId, widgetId, q, page, pageSize }: ListSubmissionsParams) {
+export async function listSubmissions({ tenantId, widgetId, q, spam, page, pageSize }: ListSubmissionsParams) {
   if (!q) {
-    const where = { tenantId, ...(widgetId ? { widgetId } : {}) };
+    const where: Prisma.SubmissionWhereInput = {
+      tenantId,
+      ...(widgetId ? { widgetId } : {}),
+      ...(spam === "clean" ? { aiFlaggedSpam: false } : {}),
+      ...(spam === "spam" ? { aiFlaggedSpam: true } : {}),
+    };
     const [items, total] = await Promise.all([
       prisma.submission.findMany({
         where,
@@ -106,13 +136,15 @@ export async function listSubmissions({ tenantId, widgetId, q, page, pageSize }:
     return { items, total };
   }
 
-  // The `data` JSON column has no fixed keys (they come from each widget's
-  // own field definitions), so Prisma's typed JSON filters can't search it
-  // generically. Casting to text and ILIKE-ing it is the pragmatic way to
-  // get a real substring search across arbitrary field values without
-  // knowing the key names up front.
   const pattern = `%${q}%`;
   const widgetFilter = widgetId ? Prisma.sql`AND s."widgetId" = ${widgetId}` : Prisma.empty;
+  const spamFilter =
+    spam === "clean"
+      ? Prisma.sql`AND s."aiFlaggedSpam" = false`
+      : spam === "spam"
+        ? Prisma.sql`AND s."aiFlaggedSpam" = true`
+        : Prisma.empty;
+
   const matchClause = Prisma.sql`(
     s.data::text ILIKE ${pattern}
     OR w.title ILIKE ${pattern}
@@ -122,10 +154,13 @@ export async function listSubmissions({ tenantId, widgetId, q, page, pageSize }:
 
   const [rows, countRows] = await Promise.all([
     prisma.$queryRaw<RawSubmissionRow[]>`
-      SELECT s.id, s."widgetId", w.title AS "widgetTitle", s.data, s.country, s.city, s."createdAt"
+      SELECT
+        s.id, s."widgetId", w.title AS "widgetTitle", s.data, s.country, s.city,
+        s."aiSpamScore", s."aiFlaggedSpam", s."aiSpamCategory", s."aiSpamReason", s."aiSpamCheckedAt",
+        s."createdAt"
       FROM "Submission" s
       JOIN "Widget" w ON w.id = s."widgetId"
-      WHERE s."tenantId" = ${tenantId} ${widgetFilter} AND ${matchClause}
+      WHERE s."tenantId" = ${tenantId} ${widgetFilter} ${spamFilter} AND ${matchClause}
       ORDER BY s."createdAt" DESC
       LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
     `,
@@ -133,7 +168,7 @@ export async function listSubmissions({ tenantId, widgetId, q, page, pageSize }:
       SELECT COUNT(*)::bigint AS count
       FROM "Submission" s
       JOIN "Widget" w ON w.id = s."widgetId"
-      WHERE s."tenantId" = ${tenantId} ${widgetFilter} AND ${matchClause}
+      WHERE s."tenantId" = ${tenantId} ${widgetFilter} ${spamFilter} AND ${matchClause}
     `,
   ]);
 
@@ -143,6 +178,11 @@ export async function listSubmissions({ tenantId, widgetId, q, page, pageSize }:
     data: r.data,
     country: r.country,
     city: r.city,
+    aiSpamScore: r.aiSpamScore,
+    aiFlaggedSpam: r.aiFlaggedSpam,
+    aiSpamCategory: r.aiSpamCategory,
+    aiSpamReason: r.aiSpamReason,
+    aiSpamCheckedAt: r.aiSpamCheckedAt,
     createdAt: r.createdAt,
     widget: { title: r.widgetTitle },
   }));

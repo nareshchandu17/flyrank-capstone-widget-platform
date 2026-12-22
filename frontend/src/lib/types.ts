@@ -48,6 +48,23 @@ export interface Tenant {
   createdAt: string;
 }
 
+export type SpamFilter = "clean" | "spam" | "all";
+
+export type SpamCategory =
+  | "clean"
+  | "gibberish"
+  | "promotional"
+  | "phishing"
+  | "bot_abuse"
+  | "abusive"
+  | "manual";
+
+export interface SubmissionSpamCounts {
+  all: number;
+  clean: number;
+  spam: number;
+}
+
 export interface Submission {
   id: string;
   widgetId: string;
@@ -55,6 +72,11 @@ export interface Submission {
   data: Record<string, string>;
   country: string | null;
   city: string | null;
+  aiSpamScore?: number | null;
+  aiFlaggedSpam?: boolean;
+  aiSpamCategory?: SpamCategory | null;
+  aiSpamReason?: string | null;
+  aiSpamCheckedAt?: string | null;
   createdAt: string;
 }
 

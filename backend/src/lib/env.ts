@@ -22,6 +22,8 @@ const envSchema = z.object({
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),
   AI_DAILY_TENANT_LIMIT: z.coerce.number().int().positive().default(50),
+  AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(12000),
+  AI_SPAM_THRESHOLD: z.coerce.number().min(0.1).max(0.99).default(0.7),
 });
 
 function loadEnv() {

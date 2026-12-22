@@ -1,9 +1,43 @@
+import { AppError } from "@/lib/errors";
+import { prisma } from "@/lib/prisma";
+import { classifySubmissionSpam } from "@/modules/ai/spamClassifier";
 import * as dashboardRepository from "./repository";
+import type { SpamFilter } from "./schema";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function dayKey(date: Date) {
   return date.toISOString().slice(0, 10);
+}
+
+function serializeSubmission(s: {
+  id: string;
+  widgetId: string;
+  widget: { title: string };
+  data: unknown;
+  country: string | null;
+  city: string | null;
+  aiSpamScore: number | null;
+  aiFlaggedSpam: boolean;
+  aiSpamCategory: string | null;
+  aiSpamReason: string | null;
+  aiSpamCheckedAt: Date | null;
+  createdAt: Date;
+}) {
+  return {
+    id: s.id,
+    widgetId: s.widgetId,
+    widgetTitle: s.widget.title,
+    data: s.data,
+    country: s.country,
+    city: s.city,
+    aiSpamScore: s.aiSpamScore,
+    aiFlaggedSpam: s.aiFlaggedSpam,
+    aiSpamCategory: s.aiSpamCategory,
+    aiSpamReason: s.aiSpamReason,
+    aiSpamCheckedAt: s.aiSpamCheckedAt,
+    createdAt: s.createdAt,
+  };
 }
 
 export async function getStats(tenantId: string, days = 30, widgetId?: string) {
@@ -53,22 +87,96 @@ export async function getSubmissions(
   tenantId: string,
   widgetId: string | undefined,
   q: string | undefined,
+  spam: SpamFilter,
   page: number,
   pageSize: number,
 ) {
-  const { items, total } = await dashboardRepository.listSubmissions({ tenantId, widgetId, q, page, pageSize });
+  const [{ items, total }, counts] = await Promise.all([
+    dashboardRepository.listSubmissions({ tenantId, widgetId, q, spam, page, pageSize }),
+    dashboardRepository.getSubmissionSpamCounts(tenantId, widgetId),
+  ]);
   return {
-    items: items.map((s) => ({
-      id: s.id,
-      widgetId: s.widgetId,
-      widgetTitle: s.widget.title,
-      data: s.data,
-      country: s.country,
-      city: s.city,
-      createdAt: s.createdAt,
-    })),
+    items: items.map(serializeSubmission),
     total,
     page,
     pageSize,
+    counts,
   };
+}
+
+export async function setSubmissionSpamOverride(params: {
+  tenantId: string;
+  submissionId: string;
+  isSpam: boolean;
+}) {
+  const existing = await prisma.submission.findFirst({
+    where: { id: params.submissionId, tenantId: params.tenantId },
+  });
+
+  if (!existing) {
+    throw new AppError(404, "SUBMISSION_NOT_FOUND", "Submission not found");
+  }
+
+  const updated = await prisma.submission.update({
+    where: { id: existing.id },
+    data: {
+      aiFlaggedSpam: params.isSpam,
+      aiSpamScore: params.isSpam ? 1.0 : 0.0,
+      aiSpamCategory: "manual",
+      aiSpamReason: params.isSpam
+        ? "Manually marked as spam by workspace owner"
+        : "Manually marked as legitimate lead by workspace owner",
+      aiSpamCheckedAt: new Date(),
+    },
+    include: { widget: { select: { title: true } } },
+  });
+
+  return serializeSubmission(updated);
+}
+
+export async function recheckSubmissionSpam(params: {
+  tenantId: string;
+  submissionId: string;
+}) {
+  const existing = await prisma.submission.findFirst({
+    where: { id: params.submissionId, tenantId: params.tenantId },
+    include: { widget: { select: { title: true, type: true } } },
+  });
+
+  if (!existing) {
+    throw new AppError(404, "SUBMISSION_NOT_FOUND", "Submission not found");
+  }
+
+  const outcome = await classifySubmissionSpam({
+    submissionId: existing.id,
+    tenantId: params.tenantId,
+    widgetTitle: existing.widget.title,
+    widgetType: existing.widget.type,
+    data: (existing.data as Record<string, unknown>) ?? {},
+  });
+
+  if (outcome.source === "skipped") {
+    if (outcome.skipReason === "budget_exceeded") {
+      throw new AppError(
+        429,
+        "AI_QUOTA_EXCEEDED",
+        "Daily AI quota reached. Try again tomorrow or classify manually.",
+      );
+    }
+    if (outcome.skipReason === "disabled") {
+      throw new AppError(503, "AI_DISABLED", "AI classification is not configured on this server.");
+    }
+    throw new AppError(
+      502,
+      "AI_CLASSIFICATION_FAILED",
+      "AI spam check could not complete right now. Please try again.",
+    );
+  }
+
+  const updated = await prisma.submission.findUniqueOrThrow({
+    where: { id: existing.id },
+    include: { widget: { select: { title: true } } },
+  });
+
+  return { submission: serializeSubmission(updated), outcome };
 }

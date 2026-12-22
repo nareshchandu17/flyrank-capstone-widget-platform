@@ -32,6 +32,9 @@ yarn-error.log*
 
 # Testing / coverage
 coverage/
+playwright-report/
+test-results/
+.playwright-mcp/
 
 # Docker volumes
 postgres-data/

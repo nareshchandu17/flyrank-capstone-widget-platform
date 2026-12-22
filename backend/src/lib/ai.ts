@@ -17,8 +17,6 @@ export type AiFailureCategory =
   | "zod_failed"
   | "upstream_4xx_5xx";
 
-const AI_TIMEOUT_MS = 12_000;
-
 /** Minimal structural interface used by the gateway so tests can inject a stub cleanly. */
 export interface AiClientLike {
   models: {
@@ -154,6 +152,12 @@ function categorizeFailure(err: unknown): AiFailureCategory {
   return "upstream_4xx_5xx";
 }
 
+function stripMarkdownFences(raw: string): string {
+  const trimmed = raw.trim();
+  const fenceMatch = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  return fenceMatch?.[1] ? fenceMatch[1].trim() : trimmed;
+}
+
 /**
  * Calls Gemini with separate systemInstruction, strict JSON output, hard timeout,
  * Zod validation, and usage metering. Never logs raw prompt text or API keys.
@@ -167,7 +171,14 @@ export async function generateStructuredAi<T>(params: {
   schema: z.ZodType<T>;
   timeoutMs?: number;
 }): Promise<{ data: T | null; reason?: "disabled" | "budget_exceeded" | "error" }> {
-  const { tenantId, feature, systemInstruction, prompt, schema, timeoutMs = AI_TIMEOUT_MS } = params;
+  const {
+    tenantId,
+    feature,
+    systemInstruction,
+    prompt,
+    schema,
+    timeoutMs = env.AI_TIMEOUT_MS,
+  } = params;
   const client = getClient();
 
   if (!client) {
@@ -224,7 +235,7 @@ export async function generateStructuredAi<T>(params: {
       if (timer) clearTimeout(timer);
     }
 
-    const rawText = response.text ?? "";
+    const rawText = stripMarkdownFences(response.text ?? "");
     const parsedJson = JSON.parse(rawText);
     const validated = schema.parse(parsedJson);
 
