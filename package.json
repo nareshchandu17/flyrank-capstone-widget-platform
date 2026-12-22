@@ -8,6 +8,8 @@
     "frontend"
   ],
   "scripts": {
+    "dev": "concurrently -n API,APP,SITE -c blue,magenta,green \"npm run dev:backend\" \"npm run dev:frontend\" \"npm run dev:customer-site\"",
+    "dev:all": "docker compose up -d && npm run dev",
     "dev:backend": "npm run dev --workspace backend",
     "dev:frontend": "npm run dev --workspace frontend",
     "dev:customer-site": "npx serve customer-site -l 5500",
@@ -23,5 +25,8 @@
     "esbuild@0.24.2": true,
     "esbuild@0.28.1": true,
     "esbuild@0.21.5": true
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
   }
 }

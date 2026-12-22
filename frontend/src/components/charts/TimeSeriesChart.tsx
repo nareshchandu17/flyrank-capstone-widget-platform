@@ -12,8 +12,8 @@ const PAD_RIGHT = 12;
 const PAD_TOP = 16;
 const PAD_BOTTOM = 24;
 
-const BLUE = "#2a78d6";
-const BLUE_FILL = "rgba(42, 120, 214, 0.12)";
+const ACCENT = "#10b981";
+const ACCENT_FILL = "rgba(16, 185, 129, 0.10)";
 
 function formatShortDate(iso: string) {
   const d = new Date(`${iso}T00:00:00`);
@@ -67,7 +67,7 @@ export function TimeSeriesChart({ data }: { data: Point[] }) {
               x2={WIDTH - PAD_RIGHT}
               y2={y}
               strokeWidth={1}
-              className="stroke-slate-200 dark:stroke-slate-800"
+              className="stroke-zinc-200 dark:stroke-white/[0.07]"
             />
           );
         })}
@@ -78,8 +78,8 @@ export function TimeSeriesChart({ data }: { data: Point[] }) {
           0
         </text>
 
-        <path d={areaPath} fill={BLUE_FILL} stroke="none" />
-        <path d={linePath} fill="none" stroke={BLUE} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+        <path d={areaPath} fill={ACCENT_FILL} stroke="none" />
+        <path d={linePath} fill="none" stroke={ACCENT} strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" />
 
         {points.length <= 31 &&
           [0, points.length - 1].map((i) => (
@@ -109,9 +109,9 @@ export function TimeSeriesChart({ data }: { data: Point[] }) {
               cx={hovered.x}
               cy={hovered.y}
               r={4}
-              fill={BLUE}
+              fill={ACCENT}
               strokeWidth={2}
-              className="stroke-white dark:stroke-slate-900"
+              className="stroke-white dark:stroke-[#111113]"
             />
           </>
         )}
@@ -129,7 +129,7 @@ export function TimeSeriesChart({ data }: { data: Point[] }) {
 
       {hovered && (
         <div
-          className="pointer-events-none absolute top-2 -translate-x-1/2 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs shadow-sm dark:border-slate-700 dark:bg-slate-800"
+          className="pointer-events-none absolute top-2 -translate-x-1/2 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-xs dark:border-white/10 dark:bg-[#0d0d0f]"
           style={{ left: `${(hovered.x / WIDTH) * 100}%` }}
         >
           <p className="font-medium text-slate-900 dark:text-slate-100">{hovered.count} submissions</p>

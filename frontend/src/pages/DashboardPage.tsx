@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { Plus } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import type { DashboardStats, DeviceBreakdownEntry, GeoBreakdownEntry, Submission } from "@/lib/types";
 import { Card, CardHeader } from "@/components/ui/Card";
@@ -39,14 +40,20 @@ export function DashboardPage() {
   if (stats.totalWidgets === 0) {
     return (
       <div>
-        <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Dashboard</h1>
+        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-500">/ Overview</p>
+        <h1 className="mt-1 text-2xl font-medium tracking-tight text-zinc-900 dark:text-zinc-100">
+          Dashboard
+        </h1>
         <div className="mt-6">
           <EmptyState
             title="No widgets yet"
             description="Create a widget to start collecting submissions. Analytics will show up here once visitors start submitting."
             action={
               <Link to="/widgets/new">
-                <Button>New widget</Button>
+                <Button>
+                  <Plus className="h-3.5 w-3.5" />
+                  New widget
+                </Button>
               </Link>
             }
           />
@@ -57,10 +64,25 @@ export function DashboardPage() {
 
   return (
     <div>
-      <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Dashboard</h1>
-      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">How your widgets are performing.</p>
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-zinc-200 pb-6 dark:border-white/10">
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-500">/ Overview</p>
+          <h1 className="mt-1 text-2xl font-medium tracking-tight text-zinc-900 dark:text-zinc-100">
+            Dashboard
+          </h1>
+          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+            How your widgets are performing across embedded sites.
+          </p>
+        </div>
+        <Link to="/widgets/new">
+          <Button>
+            <Plus className="h-3.5 w-3.5" />
+            New widget
+          </Button>
+        </Link>
+      </div>
 
-      <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <StatTile label="Impressions" value={stats.totalImpressions} />
         <StatTile label="Submissions" value={stats.totalSubmissions} />
         <StatTile label="Conversion rate" value={stats.conversionRate * 100} format={(n) => `${n.toFixed(1)}%`} />
@@ -75,33 +97,44 @@ export function DashboardPage() {
         </div>
       </Card>
 
-      <Card className="mt-6">
+      <Card className="mt-6 overflow-hidden">
         <CardHeader title="Widget performance" subtitle="Impressions, submissions, and conversion rate per widget" />
         {stats.submissionsPerWidget.length === 0 ? (
           <div className="p-5">
-            <p className="text-sm text-slate-400">No activity yet.</p>
+            <p className="text-xs text-zinc-500">No activity yet.</p>
           </div>
         ) : (
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400 dark:border-slate-800">
-                <th className="px-5 py-3 font-medium">Widget</th>
-                <th className="px-5 py-3 font-medium text-right">Impressions</th>
-                <th className="px-5 py-3 font-medium text-right">Submissions</th>
-                <th className="px-5 py-3 font-medium text-right">Conv. rate</th>
-              </tr>
-            </thead>
-            <tbody>
-              {stats.submissionsPerWidget.map((w) => (
-                <tr key={w.widgetId} className="border-b border-slate-50 last:border-0 dark:border-slate-800/60">
-                  <td className="px-5 py-3 font-medium text-slate-900 dark:text-slate-100">{w.title}</td>
-                  <td className="px-5 py-3 text-right tabular-nums text-slate-600 dark:text-slate-400">{w.impressions}</td>
-                  <td className="px-5 py-3 text-right tabular-nums text-slate-600 dark:text-slate-400">{w.submissions}</td>
-                  <td className="px-5 py-3 text-right tabular-nums text-slate-900 dark:text-slate-100">{(w.conversionRate * 100).toFixed(1)}%</td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-zinc-200 font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-500 dark:border-white/10">
+                  <th className="px-5 py-3 font-medium">Widget</th>
+                  <th className="px-5 py-3 text-right font-medium">Impressions</th>
+                  <th className="px-5 py-3 text-right font-medium">Submissions</th>
+                  <th className="px-5 py-3 text-right font-medium">Conv. rate</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {stats.submissionsPerWidget.map((w) => (
+                  <tr
+                    key={w.widgetId}
+                    className="border-b border-zinc-100 last:border-0 hover:bg-zinc-50 dark:border-white/[0.06] dark:hover:bg-white/[0.02]"
+                  >
+                    <td className="px-5 py-3 text-[13px] font-medium text-zinc-900 dark:text-zinc-100">{w.title}</td>
+                    <td className="px-5 py-3 text-right font-mono text-xs tabular-nums text-zinc-600 dark:text-zinc-400">
+                      {w.impressions}
+                    </td>
+                    <td className="px-5 py-3 text-right font-mono text-xs tabular-nums text-zinc-600 dark:text-zinc-400">
+                      {w.submissions}
+                    </td>
+                    <td className="px-5 py-3 text-right font-mono text-xs font-medium tabular-nums text-zinc-900 dark:text-emerald-400">
+                      {(w.conversionRate * 100).toFixed(1)}%
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Card>
 
@@ -120,35 +153,46 @@ export function DashboardPage() {
         </Card>
       </div>
 
-      <Card className="mt-6">
+      <Card className="mt-6 overflow-hidden">
         <CardHeader title="Recent submissions" />
         {submissions.length === 0 ? (
           <div className="p-5">
-            <p className="text-sm text-slate-400">No submissions yet.</p>
+            <p className="text-xs text-zinc-500">No submissions yet.</p>
           </div>
         ) : (
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400 dark:border-slate-800">
-                <th className="px-5 py-3 font-medium">Widget</th>
-                <th className="px-5 py-3 font-medium">Data</th>
-                <th className="px-5 py-3 font-medium">Location</th>
-                <th className="px-5 py-3 font-medium">When</th>
-              </tr>
-            </thead>
-            <tbody>
-              {submissions.map((s) => (
-                <tr key={s.id} className="border-b border-slate-50 last:border-0 dark:border-slate-800/60">
-                  <td className="px-5 py-3 text-slate-900 dark:text-slate-100">{s.widgetTitle}</td>
-                  <td className="max-w-xs truncate px-5 py-3 text-slate-600 dark:text-slate-400">
-                    {Object.values(s.data).join(", ")}
-                  </td>
-                  <td className="px-5 py-3 text-slate-500 dark:text-slate-400">{s.country ? `${s.city ?? ""} ${s.country}`.trim() : "Unknown"}</td>
-                  <td className="px-5 py-3 text-slate-500 dark:text-slate-400">{new Date(s.createdAt).toLocaleString()}</td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-zinc-200 font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-500 dark:border-white/10">
+                  <th className="px-5 py-3 font-medium">Widget</th>
+                  <th className="px-5 py-3 font-medium">Data</th>
+                  <th className="px-5 py-3 font-medium">Location</th>
+                  <th className="px-5 py-3 font-medium">When</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {submissions.map((s) => (
+                  <tr
+                    key={s.id}
+                    className="border-b border-zinc-100 last:border-0 hover:bg-zinc-50 dark:border-white/[0.06] dark:hover:bg-white/[0.02]"
+                  >
+                    <td className="px-5 py-3 text-[13px] font-medium text-zinc-900 dark:text-zinc-100">
+                      {s.widgetTitle}
+                    </td>
+                    <td className="max-w-xs truncate px-5 py-3 text-xs text-zinc-600 dark:text-zinc-400">
+                      {Object.values(s.data).join(", ")}
+                    </td>
+                    <td className="px-5 py-3 font-mono text-xs text-zinc-500 dark:text-zinc-400">
+                      {s.country ? `${s.city ?? ""} ${s.country}`.trim() : "Unknown"}
+                    </td>
+                    <td className="px-5 py-3 font-mono text-xs text-zinc-500 dark:text-zinc-500">
+                      {new Date(s.createdAt).toLocaleString()}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Card>
     </div>

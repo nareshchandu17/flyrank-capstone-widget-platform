@@ -89,9 +89,12 @@ export function SubmissionsTable({ widgetId, lockWidget }: { widgetId?: string; 
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[220px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" strokeWidth={2} />
+      <div className="flex flex-wrap items-center gap-2.5">
+        <div className="relative min-w-[220px] flex-1">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400 dark:text-zinc-500"
+            strokeWidth={1.75}
+          />
           <Input
             value={query}
             onChange={(e) => onQueryChange(e.target.value)}
@@ -103,7 +106,7 @@ export function SubmissionsTable({ widgetId, lockWidget }: { widgetId?: string; 
           <select
             value={selectedWidgetId}
             onChange={(e) => onWidgetFilterChange(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+            className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-700 transition-colors focus:border-emerald-500/60 focus:outline-none dark:border-white/10 dark:bg-[#111113] dark:text-zinc-300"
           >
             <option value="">All widgets</option>
             {(widgets ?? []).map((w) => (
@@ -118,7 +121,7 @@ export function SubmissionsTable({ widgetId, lockWidget }: { widgetId?: string; 
         </Button>
       </div>
 
-      <Card className="mt-4">
+      <Card className="mt-4 overflow-hidden">
         {items.length === 0 ? (
           <div className="p-5">
             <EmptyState
@@ -131,39 +134,51 @@ export function SubmissionsTable({ widgetId, lockWidget }: { widgetId?: string; 
             />
           </div>
         ) : (
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400 dark:border-slate-800">
-                <th className="px-5 py-3 font-medium">Submission</th>
-                {!lockWidget && <th className="px-5 py-3 font-medium">Widget</th>}
-                <th className="px-5 py-3 font-medium">Location</th>
-                <th className="px-5 py-3 font-medium">Date</th>
-                <th className="px-5 py-3" />
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((s) => (
-                <tr
-                  key={s.id}
-                  onClick={() => setDetail(s)}
-                  className="cursor-pointer border-b border-slate-50 last:border-0 hover:bg-slate-50 dark:border-slate-800/60 dark:hover:bg-slate-800/40"
-                >
-                  <td className="px-5 py-3 font-medium text-slate-900 dark:text-slate-100">{primaryLine(s.data)}</td>
-                  {!lockWidget && <td className="px-5 py-3 text-slate-600 dark:text-slate-400">{s.widgetTitle}</td>}
-                  <td className="px-5 py-3 text-slate-500 dark:text-slate-400">
-                    {s.country ? `${s.city ?? ""} ${s.country}`.trim() : "Unknown"}
-                  </td>
-                  <td className="px-5 py-3 text-slate-500 dark:text-slate-400">{new Date(s.createdAt).toLocaleString()}</td>
-                  <td className="px-5 py-3 text-right text-xs font-medium text-indigo-600 dark:text-indigo-400">View</td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-zinc-200 font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-500 dark:border-white/10">
+                  <th className="px-5 py-3 font-medium">Submission</th>
+                  {!lockWidget && <th className="px-5 py-3 font-medium">Widget</th>}
+                  <th className="px-5 py-3 font-medium">Location</th>
+                  <th className="px-5 py-3 font-medium">Date</th>
+                  <th className="px-5 py-3" />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {items.map((s) => (
+                  <tr
+                    key={s.id}
+                    onClick={() => setDetail(s)}
+                    className="cursor-pointer border-b border-zinc-100 last:border-0 hover:bg-zinc-50 dark:border-white/[0.06] dark:hover:bg-white/[0.02]"
+                  >
+                    <td className="px-5 py-3.5 text-[13px] font-medium text-zinc-900 dark:text-zinc-100">
+                      {primaryLine(s.data)}
+                    </td>
+                    {!lockWidget && (
+                      <td className="px-5 py-3.5 text-xs text-zinc-600 dark:text-zinc-400">
+                        {s.widgetTitle}
+                      </td>
+                    )}
+                    <td className="px-5 py-3.5 font-mono text-xs text-zinc-500 dark:text-zinc-400">
+                      {s.country ? `${s.city ?? ""} ${s.country}`.trim() : "Unknown"}
+                    </td>
+                    <td className="px-5 py-3.5 font-mono text-xs text-zinc-500">
+                      {new Date(s.createdAt).toLocaleString()}
+                    </td>
+                    <td className="px-5 py-3.5 text-right font-mono text-[11px] font-medium text-zinc-500 transition-colors hover:text-emerald-400 dark:text-emerald-400">
+                      View
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Card>
 
       {totalPages > 1 && (
-        <div className="mt-4 flex items-center justify-between text-sm text-slate-500 dark:text-slate-400">
+        <div className="mt-4 flex items-center justify-between font-mono text-xs text-zinc-500">
           <span>
             Page {page} of {totalPages} ({total} total)
           </span>
@@ -184,47 +199,51 @@ export function SubmissionsTable({ widgetId, lockWidget }: { widgetId?: string; 
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 px-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-[2px]"
             onClick={() => setDetail(null)}
           >
             <motion.div
-              initial={{ opacity: 0, y: 12, scale: 0.98 }}
+              initial={{ opacity: 0, y: 10, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 12, scale: 0.98 }}
-              transition={{ duration: 0.18 }}
+              exit={{ opacity: 0, y: 10, scale: 0.98 }}
+              transition={{ duration: 0.16, ease: "easeOut" }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900"
+              className="w-full max-w-md rounded-lg border border-zinc-200 bg-white dark:border-white/10 dark:bg-[#111113]"
             >
-              <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Submission detail</h2>
+              <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-3.5 dark:border-white/10">
+                <h2 className="text-[13px] font-medium text-zinc-900 dark:text-zinc-100">Submission detail</h2>
                 <button
                   type="button"
                   onClick={() => setDetail(null)}
-                  className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-300"
+                  className="rounded-md p-1 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-white/[0.06] dark:hover:text-zinc-100"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              <div className="space-y-3 p-5">
+              <div className="space-y-4 p-5">
                 {Object.entries(detail.data).map(([key, value]) => (
                   <div key={key}>
-                    <p className="text-xs font-medium uppercase tracking-wide text-slate-400">{key}</p>
-                    <p className="mt-0.5 text-sm text-slate-900 dark:text-slate-100">{value || "(empty)"}</p>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-500">{key}</p>
+                    <p className="mt-0.5 text-sm text-zinc-900 dark:text-zinc-100">{value || "(empty)"}</p>
                   </div>
                 ))}
-                <div>
-                  <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Widget</p>
-                  <p className="mt-0.5 text-sm text-slate-900 dark:text-slate-100">{detail.widgetTitle}</p>
+                <div className="grid grid-cols-2 gap-4 border-t border-zinc-200 pt-4 dark:border-white/10">
+                  <div>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-500">Widget</p>
+                    <p className="mt-0.5 text-xs text-zinc-900 dark:text-zinc-200">{detail.widgetTitle}</p>
+                  </div>
+                  <div>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-500">Location</p>
+                    <p className="mt-0.5 font-mono text-xs text-zinc-900 dark:text-zinc-200">
+                      {detail.country ? `${detail.city ?? ""} ${detail.country}`.trim() : "Unknown"}
+                    </p>
+                  </div>
                 </div>
                 <div>
-                  <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Location</p>
-                  <p className="mt-0.5 text-sm text-slate-900 dark:text-slate-100">
-                    {detail.country ? `${detail.city ?? ""} ${detail.country}`.trim() : "Unknown"}
+                  <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-500">Submitted</p>
+                  <p className="mt-0.5 font-mono text-xs text-zinc-600 dark:text-zinc-400">
+                    {new Date(detail.createdAt).toLocaleString()}
                   </p>
-                </div>
-                <div>
-                  <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Submitted</p>
-                  <p className="mt-0.5 text-sm text-slate-900 dark:text-slate-100">{new Date(detail.createdAt).toLocaleString()}</p>
                 </div>
               </div>
             </motion.div>

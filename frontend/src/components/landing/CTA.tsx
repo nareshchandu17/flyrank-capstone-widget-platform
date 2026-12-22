@@ -9,24 +9,33 @@ export function CTA() {
   const { t } = useLanguage();
 
   return (
-    <section className="relative overflow-hidden bg-slate-950 py-24">
-      <div className="pointer-events-none absolute left-1/2 top-0 h-72 w-72 -translate-x-1/2 rounded-full bg-indigo-600/30 blur-3xl" />
+    <section className="border-b border-white/10 bg-[#09090b] py-20 sm:py-24">
       <motion.div
-        initial={{ opacity: 0, y: 20 }}
+        initial={{ opacity: 0, y: 14 }}
         whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, margin: "-80px" }}
-        transition={{ duration: 0.5 }}
-        className="relative mx-auto max-w-2xl px-6 text-center"
+        viewport={{ once: true, margin: "-60px" }}
+        transition={{ duration: 0.4 }}
+        className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-8 px-6 md:flex-row md:items-end"
       >
-        <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-          {isAuthenticated ? t.cta.titleAuthed : t.cta.titleGuest}
-        </h2>
-        <p className="mt-4 text-slate-400">{isAuthenticated ? t.cta.subtitleAuthed : t.cta.subtitleGuest}</p>
+        <div className="max-w-xl">
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-500">
+            / Ready to ship
+          </p>
+          <h2 className="mt-3 text-3xl font-medium tracking-[-0.025em] text-zinc-100 sm:text-4xl">
+            {isAuthenticated ? t.cta.titleAuthed : "Deploy your first widget in under two minutes."}
+          </h2>
+          <p className="mt-3 text-sm leading-relaxed text-zinc-400">
+            {isAuthenticated
+              ? t.cta.subtitleAuthed
+              : "Create a free workspace, configure your form with AI or a template, and paste one script tag."}
+          </p>
+        </div>
+
         <Link
           to={isAuthenticated ? "/dashboard" : "/register"}
-          className="group mt-8 inline-flex items-center gap-2 rounded-lg bg-indigo-500 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-indigo-400"
+          className="group inline-flex shrink-0 items-center gap-2 rounded-md bg-zinc-100 px-5 py-2.5 text-sm font-medium text-zinc-950 transition-colors hover:bg-white"
         >
-          {isAuthenticated ? t.cta.ctaAuthed : t.cta.ctaGuest}
+          {isAuthenticated ? t.cta.ctaAuthed : "Start free"}
           <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
         </Link>
       </motion.div>

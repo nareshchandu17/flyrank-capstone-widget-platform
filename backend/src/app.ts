@@ -7,6 +7,7 @@ import { widgetsRouter } from "@/modules/widgets/routes";
 import { submissionsRouter } from "@/modules/submissions/routes";
 import { deliveryRouter } from "@/modules/delivery/routes";
 import { dashboardRouter } from "@/modules/dashboard/routes";
+import { aiRouter } from "@/modules/ai/routes";
 
 export function createApp() {
   const app = express();
@@ -33,6 +34,7 @@ export function createApp() {
   app.use("/api/widgets", widgetsRouter);
   app.use("/api/submissions", publicCors, submissionsRouter);
   app.use("/api/dashboard", appCors, dashboardRouter);
+  app.use("/api/ai", appCors, aiRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

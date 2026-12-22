@@ -10,9 +10,11 @@ export function StatTile({
   format?: (n: number) => string;
 }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</p>
-      <p className="mt-1.5 text-2xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+    <div className="rounded-lg border border-zinc-200 bg-white px-4 py-4 dark:border-white/10 dark:bg-[#111113]">
+      <p className="font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-zinc-500">
+        {label}
+      </p>
+      <p className="mt-2 text-2xl font-medium tracking-tight tabular-nums text-zinc-900 dark:text-zinc-100">
         {typeof value === "number" ? <AnimatedNumber value={value} format={format} /> : value}
       </p>
     </div>

@@ -7,9 +7,9 @@ import type { DeviceBreakdownEntry, DeviceType } from "@/lib/types";
 // validated reference palette, which clear the CVD/normal-vision floors on
 // all pairs (not just adjacent), appropriate for a 3-category chart.
 const COLORS: Record<DeviceType, string> = {
-  DESKTOP: "#2a78d6",
-  MOBILE: "#eb6834",
-  TABLET: "#1baf7a",
+  DESKTOP: "#10b981",
+  MOBILE: "#a1a1aa",
+  TABLET: "#52525b",
 };
 
 const ICONS: Record<DeviceType, typeof Monitor> = {
@@ -50,7 +50,7 @@ export function DeviceDonut({ data, emptyLabel }: { data: DeviceBreakdownEntry[]
           r={RADIUS}
           fill="none"
           strokeWidth={STROKE}
-          className="stroke-slate-200 dark:stroke-slate-800"
+          className="stroke-zinc-200 dark:stroke-white/[0.07]"
         />
         {ORDER.map((device) => {
           const count = byDevice.get(device) ?? 0;

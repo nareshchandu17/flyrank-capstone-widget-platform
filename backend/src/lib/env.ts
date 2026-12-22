@@ -18,6 +18,10 @@ const envSchema = z.object({
   SMTP_HOST: z.string().default("localhost"),
   SMTP_PORT: z.coerce.number().default(1025),
   SMTP_FROM: z.string().default("no-reply@widget-platform.local"),
+
+  GEMINI_API_KEY: z.string().optional(),
+  GEMINI_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),
+  AI_DAILY_TENANT_LIMIT: z.coerce.number().int().positive().default(50),
 });
 
 function loadEnv() {

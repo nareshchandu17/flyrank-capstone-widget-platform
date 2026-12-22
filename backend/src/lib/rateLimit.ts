@@ -72,8 +72,11 @@ export function createRateLimiter(options: RateLimitOptions) {
           const retryAfter = Math.max(1, Math.ceil((result.reset - Date.now()) / 1000));
           res.setHeader('Retry-After', String(retryAfter));
           return res.status(429).json({
-            error: 'Too many requests. Please try again shortly.',
-            retryAfterSeconds: retryAfter,
+            error: {
+              code: 'RATE_LIMITED',
+              message: 'Too many requests. Please try again shortly.',
+              retryAfterSeconds: retryAfter,
+            },
           });
         }
 
@@ -108,8 +111,11 @@ export function createRateLimiter(options: RateLimitOptions) {
       const retryAfter = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
       res.setHeader('Retry-After', String(retryAfter));
       return res.status(429).json({
-        error: 'Too many requests. Please try again shortly.',
-        retryAfterSeconds: retryAfter,
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Too many requests. Please try again shortly.',
+          retryAfterSeconds: retryAfter,
+        },
       });
     }
 

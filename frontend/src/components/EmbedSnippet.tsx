@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Eye } from "lucide-react";
+import { Check, Copy, Eye } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import type { DashboardStats } from "@/lib/types";
 import { Card, CardHeader } from "@/components/ui/Card";
@@ -47,29 +47,36 @@ export function EmbedSnippet({ widgetId }: { widgetId: string }) {
 
   return (
     <Card>
-      <CardHeader title="Install on your website" subtitle="Paste this one line into any website, right before the closing body tag." />
+      <CardHeader
+        title="Install on your website"
+        subtitle="Paste this one line into any website, right before the closing body tag."
+      />
       <div className="p-5">
-        {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-        {!error && !snippet && <p className="text-sm text-slate-400 dark:text-slate-500">Loading...</p>}
+        {error && <p className="text-sm text-rose-500 dark:text-rose-400">{error}</p>}
+        {!error && !snippet && <p className="font-mono text-xs text-zinc-500">Loading snippet...</p>}
         {snippet && (
           <>
-            <div className="flex items-center gap-2">
-              <code className="flex-1 overflow-x-auto whitespace-nowrap rounded-lg bg-slate-900 px-3 py-2 text-xs text-slate-100 dark:bg-slate-800">
+            <div className="flex items-center gap-2 rounded-md border border-zinc-200 bg-zinc-950 p-1.5 pl-3 dark:border-white/10 dark:bg-[#09090b]">
+              <code className="flex-1 overflow-x-auto whitespace-nowrap font-mono text-xs text-zinc-200">
                 {snippet}
               </code>
-              <Button type="button" variant="secondary" onClick={copy}>
-                {copied ? "Copied!" : "Copy"}
+              <Button type="button" variant="secondary" onClick={copy} className="shrink-0 py-1.5 text-xs">
+                {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                {copied ? "Copied" : "Copy"}
               </Button>
             </div>
-            <div className="mt-4 flex items-center gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2.5 text-sm dark:border-slate-800 dark:bg-slate-800/60">
-              <Eye className="h-4 w-4 text-slate-400" strokeWidth={2} />
+            <div className="mt-4 flex items-center gap-2 rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-xs dark:border-white/[0.08] dark:bg-[#0d0d0f]">
+              <Eye className="h-3.5 w-3.5 text-zinc-400" strokeWidth={1.75} />
               {impressions === null ? (
-                <span className="text-slate-500 dark:text-slate-400">Checking for views...</span>
+                <span className="text-zinc-500">Checking for views...</span>
               ) : impressions === 0 ? (
-                <span className="text-slate-500 dark:text-slate-400">Waiting for the first view. Paste the snippet on a live page to see it here.</span>
+                <span className="text-zinc-500">
+                  Waiting for the first view. Paste the snippet on a live page to see it here.
+                </span>
               ) : (
-                <span className="font-medium text-slate-900 dark:text-slate-100">
-                  {impressions} view{impressions === 1 ? "" : "s"} in the last 24 hours
+                <span className="font-medium text-zinc-900 dark:text-zinc-100">
+                  <span className="font-mono tabular-nums text-emerald-500">{impressions}</span> view
+                  {impressions === 1 ? "" : "s"} in the last 24 hours
                 </span>
               )}
             </div>
