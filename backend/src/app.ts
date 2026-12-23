@@ -3,6 +3,7 @@ import type { Request, Response } from "express";
 import { errorHandler, notFoundHandler } from "@/middleware/errorHandler";
 import { appCors, publicCors } from "@/middleware/cors";
 import { authRouter } from "@/modules/auth/routes";
+import { env } from "@/lib/env";
 import { widgetsRouter } from "@/modules/widgets/routes";
 import { submissionsRouter } from "@/modules/submissions/routes";
 import { deliveryRouter } from "@/modules/delivery/routes";
@@ -13,11 +14,10 @@ export function createApp() {
   const app = express();
 
   app.disable("x-powered-by");
-  // Trust exactly one hop (the reverse proxy / load balancer in front of
-  // this service). `true` would trust the entire X-Forwarded-For chain,
-  // which express-rate-limit correctly flags as spoofable — a client could
-  // prepend arbitrary IPs to dodge per-IP rate limiting.
-  app.set("trust proxy", 1);
+  // Trust a fixed number of reverse-proxy hops (default: 1). Using `true` would
+  // trust the entire X-Forwarded-For chain and let clients spoof req.ip to evade
+  // per-IP rate limiting.
+  app.set("trust proxy", env.TRUST_PROXY);
   app.use(express.json({ limit: "100kb" }));
 
   app.get("/health", (_req: Request, res: Response) => {

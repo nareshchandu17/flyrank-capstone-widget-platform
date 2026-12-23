@@ -95,15 +95,29 @@ function getClient(): AiClientLike | null {
   return new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
 }
 
+const PENDING_RESERVATION_TTL_MS = 2 * 60_000;
+
+interface QuotaReservation {
+  allowed: boolean;
+  redisKey?: string;
+  usageLogId?: string;
+}
+
 /**
  * Concurrency-safe daily cap: atomically increments an Upstash Redis counter
- * with TTL until next UTC midnight when Redis is available, falling back to
- * a UTC-bounded Prisma `count()` check if Redis is unavailable/unconfigured.
+ * with TTL until next UTC midnight when Redis is available. When falling back
+ * to PostgreSQL, acquires a transaction-scoped advisory lock per (tenant, day)
+ * and reserves a `pending` row so concurrent requests cannot race past the cap.
  */
-async function reserveDailyQuota(tenantId: string): Promise<{ allowed: boolean; redisKey?: string }> {
+async function reserveDailyQuota(
+  tenantId: string,
+  feature: AiFeature,
+  model: string,
+): Promise<QuotaReservation> {
+  const utcDateKey = getUtcDateKey();
   const redis = getRedisClient();
   if (redis) {
-    const key = `widget_platform:ai_daily:${tenantId}:${getUtcDateKey()}`;
+    const key = `widget_platform:ai_daily:${tenantId}:${utcDateKey}`;
     try {
       const count = await redis.incr(key);
       if (count === 1) {
@@ -114,22 +128,52 @@ async function reserveDailyQuota(tenantId: string): Promise<{ allowed: boolean; 
       }
       return { allowed: true, redisKey: key };
     } catch (err) {
-      logger.warn("Redis daily AI quota check failed; falling back to DB count", {
+      logger.warn("Redis daily AI quota check failed; falling back to atomic DB reservation", {
         tenantId,
         error: (err as Error)?.message,
       });
     }
   }
 
-  const startOfUtcDay = getUtcDayStart();
-  const count = await prisma.aiUsageLog.count({
-    where: {
-      tenantId,
-      status: "success",
-      createdAt: { gte: startOfUtcDay },
-    },
+  const now = new Date();
+  const startOfUtcDay = getUtcDayStart(now);
+  const pendingCutoff = new Date(
+    Math.max(startOfUtcDay.getTime(), now.getTime() - PENDING_RESERVATION_TTL_MS),
+  );
+  const lockKey = `ai_daily:${tenantId}:${utcDateKey}`;
+
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
+
+    const count = await tx.aiUsageLog.count({
+      where: {
+        tenantId,
+        OR: [
+          { status: "success", createdAt: { gte: startOfUtcDay } },
+          { status: "pending", createdAt: { gte: pendingCutoff } },
+        ],
+      },
+    });
+
+    if (count >= env.AI_DAILY_TENANT_LIMIT) {
+      return { allowed: false };
+    }
+
+    const reserved = await tx.aiUsageLog.create({
+      data: {
+        tenantId,
+        feature,
+        model,
+        promptTokens: 0,
+        outputTokens: 0,
+        latencyMs: 0,
+        status: "pending",
+      },
+      select: { id: true },
+    });
+
+    return { allowed: true, usageLogId: reserved.id };
   });
-  return { allowed: count < env.AI_DAILY_TENANT_LIMIT };
 }
 
 async function releaseDailyQuota(redisKey?: string) {
@@ -188,10 +232,12 @@ export async function generateStructuredAi<T>(params: {
   const model = getActiveAiModel();
   const start = Date.now();
   let reservedRedisKey: string | undefined;
+  let reservedUsageLogId: string | undefined;
 
   try {
-    const quota = await reserveDailyQuota(tenantId);
+    const quota = await reserveDailyQuota(tenantId, feature, model);
     reservedRedisKey = quota.redisKey;
+    reservedUsageLogId = quota.usageLogId;
 
     if (!quota.allowed) {
       await releaseDailyQuota(reservedRedisKey);
@@ -239,17 +285,29 @@ export async function generateStructuredAi<T>(params: {
     const parsedJson = JSON.parse(rawText);
     const validated = schema.parse(parsedJson);
 
-    await prisma.aiUsageLog.create({
-      data: {
-        tenantId,
-        feature,
-        model,
-        promptTokens: response.usageMetadata?.promptTokenCount ?? 0,
-        outputTokens: response.usageMetadata?.candidatesTokenCount ?? 0,
-        latencyMs: Date.now() - start,
-        status: "success",
-      },
-    });
+    if (reservedUsageLogId) {
+      await prisma.aiUsageLog.update({
+        where: { id: reservedUsageLogId },
+        data: {
+          promptTokens: response.usageMetadata?.promptTokenCount ?? 0,
+          outputTokens: response.usageMetadata?.candidatesTokenCount ?? 0,
+          latencyMs: Date.now() - start,
+          status: "success",
+        },
+      });
+    } else {
+      await prisma.aiUsageLog.create({
+        data: {
+          tenantId,
+          feature,
+          model,
+          promptTokens: response.usageMetadata?.promptTokenCount ?? 0,
+          outputTokens: response.usageMetadata?.candidatesTokenCount ?? 0,
+          latencyMs: Date.now() - start,
+          status: "success",
+        },
+      });
+    }
 
     return { data: validated };
   } catch (err) {
@@ -265,17 +323,29 @@ export async function generateStructuredAi<T>(params: {
       latencyMs: Date.now() - start,
     });
 
-    await prisma.aiUsageLog
-      .create({
-        data: {
-          tenantId,
-          feature,
-          model,
-          latencyMs: Date.now() - start,
-          status: "failed",
-        },
-      })
-      .catch(() => {});
+    if (reservedUsageLogId) {
+      await prisma.aiUsageLog
+        .update({
+          where: { id: reservedUsageLogId },
+          data: {
+            latencyMs: Date.now() - start,
+            status: "failed",
+          },
+        })
+        .catch(() => {});
+    } else {
+      await prisma.aiUsageLog
+        .create({
+          data: {
+            tenantId,
+            feature,
+            model,
+            latencyMs: Date.now() - start,
+            status: "failed",
+          },
+        })
+        .catch(() => {});
+    }
 
     return { data: null, reason: "error" };
   }

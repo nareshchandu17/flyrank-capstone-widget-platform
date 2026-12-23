@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Code2,
   Copy,
+  ExternalLink,
   Eye,
   FileText,
   Inbox,
@@ -13,6 +14,7 @@ import {
   LayoutGrid,
   ListChecks,
   Palette,
+  Play,
   Settings as SettingsIcon,
   X,
 } from "lucide-react";
@@ -30,6 +32,7 @@ import { TimeSeriesChart } from "@/components/charts/TimeSeriesChart";
 import { DeviceDonut } from "@/components/charts/DeviceDonut";
 import { FieldBuilder } from "@/components/FieldBuilder";
 import { EmbedSnippet } from "@/components/EmbedSnippet";
+import { EmbedModal } from "@/components/EmbedModal";
 import { WidgetTypePicker } from "@/components/WidgetTypePicker";
 import { DisplayOptionsEditor } from "@/components/DisplayOptionsEditor";
 import { WidgetPreview } from "@/components/WidgetPreview";
@@ -70,6 +73,7 @@ export function WidgetDetailPage() {
   const [saved, setSaved] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [duplicating, setDuplicating] = useState(false);
+  const [showEmbedModal, setShowEmbedModal] = useState(false);
   const [showBanner, setShowBanner] = useState(Boolean((location.state as { justCreated?: boolean } | null)?.justCreated));
 
   const [stats, setStats] = useState<DashboardStats | null>(null);
@@ -214,7 +218,7 @@ export function WidgetDetailPage() {
       <Link to="/widgets" className="text-sm text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">
         ← Back to widgets
       </Link>
-      <div className="mt-2 flex items-center justify-between">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">{draft.title || "Untitled widget"}</h1>
           <span
@@ -227,9 +231,37 @@ export function WidgetDetailPage() {
             {isActive ? "Active" : "Inactive"}
           </span>
         </div>
-        <Button variant="secondary" onClick={onDuplicate} disabled={duplicating}>
-          <Copy className="h-3.5 w-3.5" /> {duplicating ? "Duplicating..." : "Duplicate"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="secondary" onClick={() => setShowEmbedModal(true)}>
+            <span
+              aria-hidden="true"
+              className={`h-1.5 w-1.5 rounded-full ${
+                widget.isInstalled ? "bg-emerald-400" : "bg-zinc-500"
+              }`}
+            />
+            <Code2 className="h-3.5 w-3.5" />
+            Embed
+          </Button>
+          <Link
+            to={`/sandbox/${widget.id}`}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-white/10 dark:bg-white/[0.03] dark:text-zinc-200 dark:hover:bg-white/[0.06]"
+          >
+            <Play className="h-3.5 w-3.5" />
+            Test Live
+          </Link>
+          <a
+            href={`/w/${widget.id}`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-white/10 dark:bg-white/[0.03] dark:text-zinc-200 dark:hover:bg-white/[0.06]"
+          >
+            Hosted Link
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+          <Button variant="secondary" onClick={onDuplicate} disabled={duplicating}>
+            <Copy className="h-3.5 w-3.5" /> {duplicating ? "Duplicating..." : "Duplicate"}
+          </Button>
+        </div>
       </div>
       <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Manage this widget: content, design, analytics, and leads.</p>
 
@@ -439,6 +471,14 @@ export function WidgetDetailPage() {
           </div>
         )}
       </div>
+
+      {showEmbedModal && widget && (
+        <EmbedModal
+          widget={widget}
+          onClose={() => setShowEmbedModal(false)}
+          onWidgetUpdated={(updated) => setWidget(updated)}
+        />
+      )}
     </div>
   );
 }

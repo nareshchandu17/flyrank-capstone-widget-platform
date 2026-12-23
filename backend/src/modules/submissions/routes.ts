@@ -12,11 +12,9 @@ const submissionRateLimiter = createRateLimiter({
   prefix: "submissions",
   keyGenerator: (req) => {
     const widgetId = req.params.widgetId || req.body?.widgetId || "global";
-    const forwardedFor = req.headers["x-forwarded-for"];
-    const ip =
-      (typeof forwardedFor === "string" ? forwardedFor.split(",")[0]?.trim() : undefined) ||
-      req.ip ||
-      "unknown";
+    // Rely strictly on Express's trusted req.ip (configured via `trust proxy`)
+    // instead of parsing raw X-Forwarded-For, which clients can spoof.
+    const ip = req.ip || "unknown";
     return `${widgetId}:${ip}`;
   },
 });

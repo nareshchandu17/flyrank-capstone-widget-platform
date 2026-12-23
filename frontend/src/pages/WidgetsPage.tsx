@@ -1,12 +1,22 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, LayoutTemplate, MousePointerClick, Plus, UserPlus } from "lucide-react";
+import {
+  ArrowUpRight,
+  Code2,
+  ExternalLink,
+  LayoutTemplate,
+  MousePointerClick,
+  Play,
+  Plus,
+  UserPlus,
+} from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import type { Widget } from "@/lib/types";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Switch } from "@/components/ui/Switch";
 import { EmptyState, ErrorBanner, PageSpinner } from "@/components/ui/Feedback";
+import { EmbedModal } from "@/components/EmbedModal";
 
 const typeLabels: Record<Widget["type"], string> = {
   SIGNUP: "Signup form",
@@ -24,6 +34,7 @@ export function WidgetsPage() {
   const [widgets, setWidgets] = useState<Widget[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [embedWidget, setEmbedWidget] = useState<Widget | null>(null);
 
   useEffect(() => {
     api
@@ -132,13 +143,46 @@ export function WidgetsPage() {
                           {new Date(widget.createdAt).toLocaleDateString()}
                         </td>
                         <td className="px-5 py-3.5 text-right">
-                          <Link
-                            to={`/widgets/${widget.id}`}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-zinc-700 transition-colors hover:text-emerald-600 dark:text-zinc-300 dark:hover:text-emerald-400"
-                          >
-                            Manage
-                            <ArrowUpRight className="h-3.5 w-3.5" />
-                          </Link>
+                          <div className="inline-flex flex-wrap items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setEmbedWidget(widget)}
+                              className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-50 dark:border-white/10 dark:bg-white/[0.03] dark:text-zinc-200 dark:hover:border-white/20 dark:hover:bg-white/[0.06]"
+                            >
+                              <span
+                                aria-hidden="true"
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                  widget.isInstalled ? "bg-emerald-400" : "bg-zinc-500"
+                                }`}
+                                title={widget.isInstalled ? "Live" : "Waiting"}
+                              />
+                              <Code2 className="h-3 w-3" />
+                              Embed
+                            </button>
+                            <Link
+                              to={`/sandbox/${widget.id}`}
+                              className="inline-flex items-center gap-1 rounded-md border border-zinc-200 px-2.5 py-1 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-white/10 dark:text-zinc-300 dark:hover:bg-white/[0.06]"
+                            >
+                              <Play className="h-3 w-3" />
+                              Test Live
+                            </Link>
+                            <a
+                              href={`/w/${widget.id}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 rounded-md border border-zinc-200 px-2.5 py-1 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-white/10 dark:text-zinc-300 dark:hover:bg-white/[0.06]"
+                            >
+                              Hosted Link
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                            <Link
+                              to={`/widgets/${widget.id}`}
+                              className="inline-flex items-center gap-1 px-1.5 py-1 text-xs font-medium text-zinc-700 transition-colors hover:text-emerald-600 dark:text-zinc-300 dark:hover:text-emerald-400"
+                            >
+                              Manage
+                              <ArrowUpRight className="h-3.5 w-3.5" />
+                            </Link>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -149,6 +193,17 @@ export function WidgetsPage() {
           </Card>
         )}
       </div>
+
+      {embedWidget && (
+        <EmbedModal
+          widget={embedWidget}
+          onClose={() => setEmbedWidget(null)}
+          onWidgetUpdated={(updated) => {
+            setWidgets((list) => list?.map((w) => (w.id === updated.id ? updated : w)) ?? list);
+            setEmbedWidget(updated);
+          }}
+        />
+      )}
     </div>
   );
 }

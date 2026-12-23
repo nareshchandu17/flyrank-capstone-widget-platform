@@ -314,4 +314,62 @@ describe("AI Prompt-to-Widget endpoint", () => {
     });
     expect(exceededLog).not.toBeNull();
   });
+
+  it("enforces the daily quota atomically under concurrent DB-fallback requests", async () => {
+    const tenant = await registerTenant(app, "ai-concurrent-quota");
+    await prisma.aiUsageLog.createMany({
+      data: Array.from({ length: env.AI_DAILY_TENANT_LIMIT - 1 }, () => ({
+        tenantId: tenant.tenantId,
+        feature: "prompt_to_widget",
+        model: getActiveAiModel(),
+        promptTokens: 5,
+        outputTokens: 5,
+        latencyMs: 10,
+        status: "success",
+      })),
+    });
+
+    const generateContent = vi.fn().mockImplementation(async () => {
+      await new Promise((r) => setTimeout(r, 40));
+      return {
+        text: JSON.stringify({
+          type: "SIGNUP",
+          title: "Race test widget",
+          description: "Testing atomic reservation.",
+          buttonText: "Submit",
+          fields: [{ name: "email", label: "Email", type: "email", required: true }],
+          displayOptions: {
+            position: "bottom-right",
+            delaySeconds: 0,
+            theme: "dark",
+            primaryColor: "#10b981",
+            fontFamily: "system",
+            borderRadius: 10,
+            shadow: "medium",
+            animation: "fade",
+          },
+        }),
+        usageMetadata: { promptTokenCount: 20, candidatesTokenCount: 15 },
+      };
+    });
+    setAiClientForTesting({ models: { generateContent } });
+
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        generateStructuredAi({
+          tenantId: tenant.tenantId,
+          feature: "prompt_to_widget",
+          systemInstruction: "Return JSON.",
+          prompt: "Simple email signup",
+          schema: generatedWidgetConfigSchema,
+        }),
+      ),
+    );
+
+    const allowed = results.filter((r) => r.data !== null);
+    const exceeded = results.filter((r) => r.reason === "budget_exceeded");
+    expect(allowed).toHaveLength(1);
+    expect(exceeded).toHaveLength(4);
+    expect(generateContent).toHaveBeenCalledTimes(1);
+  });
 });

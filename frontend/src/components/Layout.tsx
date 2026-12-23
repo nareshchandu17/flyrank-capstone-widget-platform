@@ -14,8 +14,8 @@ export function Layout() {
   const { tenant, logout } = useAuth();
 
   return (
-    <div className="flex min-h-full bg-zinc-50 text-zinc-900 dark:bg-[#09090b] dark:text-zinc-100">
-      <aside className="flex w-60 shrink-0 flex-col border-r border-zinc-200 bg-white dark:border-white/10 dark:bg-[#0c0c0e]">
+    <div className="flex h-screen overflow-hidden bg-zinc-50 text-zinc-900 dark:bg-[#09090b] dark:text-zinc-100">
+      <aside className="flex h-full w-60 shrink-0 flex-col border-r border-zinc-200 bg-white dark:border-white/10 dark:bg-[#0c0c0e]">
         <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-4 dark:border-white/10">
           <Link to="/" className="flex items-center gap-2.5">
             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded border border-zinc-300 bg-zinc-100 dark:border-white/15 dark:bg-white/[0.04]">

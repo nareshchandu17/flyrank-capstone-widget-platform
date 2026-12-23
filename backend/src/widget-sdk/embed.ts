@@ -32,6 +32,49 @@ interface WidgetConfig {
 
 const CLASS_PREFIX = "wp-widget";
 
+interface WpWidgetRuntime {
+  timers: Record<string, number>;
+  unmount: (widgetId?: string) => void;
+}
+
+declare global {
+  interface Window {
+    __wpWidgetRuntime?: WpWidgetRuntime;
+    __wpUnmountWidget?: (widgetId?: string) => void;
+  }
+}
+
+function getRuntime(): WpWidgetRuntime {
+  if (!window.__wpWidgetRuntime) {
+    const runtime: WpWidgetRuntime = {
+      timers: {},
+      unmount(widgetId?: string) {
+        const boxes = document.querySelectorAll<HTMLElement>(`.${CLASS_PREFIX}-box`);
+        boxes.forEach((box) => {
+          if (!widgetId || box.dataset.wpWidgetId === widgetId) {
+            box.remove();
+          }
+        });
+        if (widgetId) {
+          const timer = runtime.timers[widgetId];
+          if (timer !== undefined) {
+            window.clearTimeout(timer);
+            delete runtime.timers[widgetId];
+          }
+        } else {
+          Object.keys(runtime.timers).forEach((id) => {
+            window.clearTimeout(runtime.timers[id]!);
+            delete runtime.timers[id];
+          });
+        }
+      },
+    };
+    window.__wpWidgetRuntime = runtime;
+    window.__wpUnmountWidget = runtime.unmount;
+  }
+  return window.__wpWidgetRuntime;
+}
+
 // Web-safe stacks only — no external @import/Google Fonts request from a
 // page we don't control, so the SDK stays a genuinely zero-dependency drop-in.
 const FONT_STACKS: Record<string, string> = {
@@ -202,6 +245,7 @@ function mount(config: WidgetConfig, apiBase: string, host: HTMLElement | null) 
   injectStyles();
 
   const box = document.createElement("div");
+  box.dataset.wpWidgetId = config.id;
   box.className =
     position === "inline" ? `${CLASS_PREFIX}-box ${CLASS_PREFIX}-inline` : `${CLASS_PREFIX}-box ${CLASS_PREFIX}-${position}`;
   // Per-instance visual identity, applied inline so it can never leak
@@ -251,17 +295,31 @@ async function init() {
   const { widgetId, apiBase } = resolveConfig(scriptEl);
   if (!widgetId) return;
 
+  const runtime = getRuntime();
+  runtime.unmount(widgetId);
+
   try {
     const res = await fetch(`${apiBase}/api/widgets/${widgetId}/config`);
     if (!res.ok) return;
     const config = (await res.json()) as WidgetConfig;
 
+    // If unmount was called while config fetch was in flight, avoid orphan mount
+    if (!document.body.contains(scriptEl) && !document.head.contains(scriptEl)) {
+      return;
+    }
+
     const delayMs = (config.displayOptions.delaySeconds ?? 0) * 1000;
     const inlineHost = document.querySelector<HTMLElement>(`[data-widget-host="${widgetId}"]`);
 
-    const render = () => mount(config, apiBase, inlineHost);
+    const render = () => {
+      runtime.unmount(widgetId);
+      mount(config, apiBase, inlineHost);
+    };
     if (delayMs > 0) {
-      setTimeout(render, delayMs);
+      runtime.timers[widgetId] = window.setTimeout(() => {
+        delete runtime.timers[widgetId];
+        render();
+      }, delayMs);
     } else {
       render();
     }

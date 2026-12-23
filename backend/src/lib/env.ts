@@ -9,6 +9,8 @@ const envSchema = z.object({
   JWT_EXPIRES_IN: z.string().default("7d"),
   FRONTEND_URL: z.string().default("http://localhost:5173"),
   PUBLIC_API_URL: z.string().default("http://localhost:4000"),
+  PUBLIC_APP_URL: z.string().url().optional(),
+  TRUST_PROXY: z.coerce.number().int().min(0).default(1),
 
   RATE_LIMIT_WINDOW_MS: z.coerce.number().default(60_000),
   RATE_LIMIT_MAX_PER_IP: z.coerce.number().default(20),

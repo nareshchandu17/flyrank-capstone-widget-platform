@@ -36,3 +36,13 @@ export function deleteWidget(id: string, tenantId: string) {
 export function createImpression(widgetId: string, tenantId: string, device: Device) {
   return prisma.impression.create({ data: { widgetId, tenantId, device } });
 }
+
+export function getImpressionStatsByWidgetIds(tenantId: string, widgetIds: string[]) {
+  if (widgetIds.length === 0) return Promise.resolve([]);
+  return prisma.impression.groupBy({
+    by: ["widgetId"],
+    where: { tenantId, widgetId: { in: widgetIds } },
+    _count: { _all: true },
+    _max: { createdAt: true },
+  });
+}

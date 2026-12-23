@@ -37,6 +37,9 @@ export interface Widget {
   buttonText: string;
   displayOptions: DisplayOptions;
   isActive: boolean;
+  impressionCount?: number;
+  lastImpressionAt?: string | null;
+  isInstalled?: boolean;
   createdAt: string;
   updatedAt: string;
 }

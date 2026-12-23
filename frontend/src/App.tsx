@@ -16,6 +16,8 @@ import { SubmissionsPage } from "@/pages/SubmissionsPage";
 import { TemplatesPage } from "@/pages/TemplatesPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { LandingPage } from "@/pages/LandingPage";
+import { SandboxPage } from "@/pages/SandboxPage";
+import { HostedWidgetPage } from "@/pages/HostedWidgetPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 
 export default function App() {
@@ -30,6 +32,8 @@ export default function App() {
               <Route path="/register" element={<RegisterPage />} />
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
+              <Route path="/sandbox/:widgetId" element={<SandboxPage />} />
+              <Route path="/w/:widgetId" element={<HostedWidgetPage />} />
 
               <Route element={<ProtectedRoute />}>
                 <Route element={<Layout />}>

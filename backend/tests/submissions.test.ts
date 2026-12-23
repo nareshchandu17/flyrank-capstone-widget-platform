@@ -128,4 +128,24 @@ describe("public submission endpoint", () => {
       .send({ widgetId: widget.id, data: { email: "unaffected@example.com" } });
     expect(otherIpRes.status).toBe(201);
   });
+
+  it("ignores spoofed leading X-Forwarded-For IPs when rate limiting", async () => {
+    const { widget } = await registerTenantWithWidget(app, "sub-spoof");
+    const realClientIp = nextIp();
+
+    const statuses: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      // Attacker prepends a fresh fake IP on every request; with trust proxy = 1
+      // Express resolves req.ip to the rightmost proxy-appended IP (realClientIp).
+      const spoofed = `203.0.113.${i}`;
+      const res = await request(app)
+        .post("/api/submissions")
+        .set("X-Forwarded-For", `${spoofed}, ${realClientIp}`)
+        .send({ widgetId: widget.id, data: { email: `spoof${i}@example.com` } });
+      statuses.push(res.status);
+    }
+
+    expect(statuses.filter((s) => s === 201)).toHaveLength(10);
+    expect(statuses.filter((s) => s === 429)).toHaveLength(2);
+  });
 });
