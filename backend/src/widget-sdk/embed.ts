@@ -37,15 +37,14 @@ interface WpWidgetRuntime {
   unmount: (widgetId?: string) => void;
 }
 
-declare global {
-  interface Window {
-    __wpWidgetRuntime?: WpWidgetRuntime;
-    __wpUnmountWidget?: (widgetId?: string) => void;
-  }
+interface WpWidgetWindow extends Window {
+  __wpWidgetRuntime?: WpWidgetRuntime;
+  __wpUnmountWidget?: (widgetId?: string) => void;
 }
 
 function getRuntime(): WpWidgetRuntime {
-  if (!window.__wpWidgetRuntime) {
+  const win = window as WpWidgetWindow;
+  if (!win.__wpWidgetRuntime) {
     const runtime: WpWidgetRuntime = {
       timers: {},
       unmount(widgetId?: string) {
@@ -69,10 +68,10 @@ function getRuntime(): WpWidgetRuntime {
         }
       },
     };
-    window.__wpWidgetRuntime = runtime;
-    window.__wpUnmountWidget = runtime.unmount;
+    win.__wpWidgetRuntime = runtime;
+    win.__wpUnmountWidget = runtime.unmount;
   }
-  return window.__wpWidgetRuntime;
+  return win.__wpWidgetRuntime;
 }
 
 // Web-safe stacks only — no external @import/Google Fonts request from a

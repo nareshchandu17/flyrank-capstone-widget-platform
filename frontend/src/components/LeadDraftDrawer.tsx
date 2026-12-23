@@ -42,21 +42,21 @@ export function LeadDraftDrawer({ submission, onClose, onUpdated }: Props) {
   const [notice, setNotice] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
+  const submissionId = submission?.id;
+  const draftSubject = submission?.aiDraftSubject;
+  const draftReply = submission?.aiDraftReply;
+  const draftTone = submission?.aiDraftTone;
+
   // Sync local editor whenever the selected submission or its persisted draft changes
   useEffect(() => {
-    if (!submission) return;
-    setSubject(submission.aiDraftSubject ?? "");
-    setReply(submission.aiDraftReply ?? "");
-    setTone(submission.aiDraftTone ?? "professional");
+    if (!submissionId) return;
+    setSubject(draftSubject ?? "");
+    setReply(draftReply ?? "");
+    setTone(draftTone ?? "professional");
     setError(null);
     setNotice(null);
     setCopied(false);
-  }, [
-    submission?.id,
-    submission?.aiDraftSubject,
-    submission?.aiDraftReply,
-    submission?.aiDraftTone,
-  ]);
+  }, [submissionId, draftSubject, draftReply, draftTone]);
 
   // Close cleanly on Escape
   useEffect(() => {
