@@ -114,3 +114,20 @@ model AiUsageLog {
   @@index([tenantId, createdAt])
   @@map("ai_usage_logs")
 }
+
+model AiInsightBrief {
+  id              String   @id @default(uuid())
+  tenantId        String
+  widgetId        String? // Null = workspace-wide brief; UUID = single-widget brief
+  rangeDays       Int // 7 | 30 | 90
+  snapshotJson    Json // Exact deterministic SQL metrics used for generation
+  briefJson       Json // Zod-validated Gemini InsightsBrief payload
+  model           String
+  submissionCount Int      @default(0)
+  impressionCount Int      @default(0)
+  createdAt       DateTime @default(now())
+
+  @@index([tenantId, rangeDays, createdAt])
+  @@index([tenantId, widgetId, rangeDays, createdAt])
+  @@map("ai_insight_briefs")
+}

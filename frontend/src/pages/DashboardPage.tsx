@@ -10,6 +10,7 @@ import { StatTile } from "@/components/charts/StatTile";
 import { TimeSeriesChart } from "@/components/charts/TimeSeriesChart";
 import { BarList } from "@/components/charts/BarList";
 import { DeviceDonut } from "@/components/charts/DeviceDonut";
+import { AiInsightsBriefCard } from "@/components/AiInsightsBriefCard";
 
 export function DashboardPage() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
@@ -89,6 +90,8 @@ export function DashboardPage() {
         <StatTile label="Last 24 hours" value={stats.submissionsLast24h} />
         <StatTile label="Active widgets" value={stats.totalWidgets} />
       </div>
+
+      <AiInsightsBriefCard />
 
       <Card className="mt-6">
         <CardHeader title="Submissions over time" subtitle="Last 30 days" />

@@ -10,6 +10,14 @@ import {
   generatedWidgetConfigSchema,
   promptToWidgetRequestSchema,
 } from "./schemas";
+import {
+  generateInsightsRequestSchema,
+  latestInsightsQuerySchema,
+} from "./insightsSchemas";
+import {
+  generateInsightsBrief,
+  getLatestInsightsBrief,
+} from "./insightsService";
 
 export const aiRouter = Router();
 
@@ -131,5 +139,63 @@ aiRouter.get(
       remaining: Math.max(0, dailyLimit - usedToday),
       enabled: isAiEnabled(),
     });
+  }),
+);
+
+const insightsRateLimiter = createRateLimiter({
+  limit: 5,
+  windowSeconds: 60,
+  prefix: "ai_insights",
+  keyGenerator: (req) => req.tenantId || req.ip || "anonymous",
+});
+
+// GET /api/ai/insights/latest?rangeDays=30&widgetId=...
+aiRouter.get(
+  "/insights/latest",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const parsed = latestInsightsQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      throw new AppError(
+        400,
+        "VALIDATION_ERROR",
+        "Invalid insights query parameters.",
+        parsed.error.flatten().fieldErrors,
+      );
+    }
+
+    const insight = await getLatestInsightsBrief({
+      tenantId: req.tenantId!,
+      rangeDays: parsed.data.rangeDays,
+      widgetId: parsed.data.widgetId,
+    });
+
+    res.status(200).json({ insight });
+  }),
+);
+
+// POST /api/ai/insights — Generate and cache a fresh executive brief
+aiRouter.post(
+  "/insights",
+  requireAuth,
+  insightsRateLimiter,
+  asyncHandler(async (req, res) => {
+    const parsed = generateInsightsRequestSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      throw new AppError(
+        400,
+        "VALIDATION_ERROR",
+        "Invalid insights request body.",
+        parsed.error.flatten().fieldErrors,
+      );
+    }
+
+    const insight = await generateInsightsBrief({
+      tenantId: req.tenantId!,
+      rangeDays: parsed.data.rangeDays,
+      widgetId: parsed.data.widgetId,
+    });
+
+    res.status(200).json({ insight });
   }),
 );
