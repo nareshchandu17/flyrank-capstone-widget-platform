@@ -261,21 +261,24 @@ Backend configuration is validated at startup in backend/src/lib/env.ts.
 | JWT_EXPIRES_IN | No | Token lifetime; defaults to 7d |
 | FRONTEND_URL | No | Dashboard origin for authenticated CORS |
 | PUBLIC_API_URL | No | Public API base used in embed snippets |
+| PUBLIC_APP_URL | No | Public app origin for `/w/:id` hosted links and `/sandbox/:id` (defaults to `FRONTEND_URL`) |
+| TRUST_PROXY | No | Number of trusted reverse-proxy hops for `req.ip` (defaults to `1`) |
 | RATE_LIMIT_WINDOW_MS | No | Submission rate-limit window |
 | RATE_LIMIT_MAX_PER_IP | No | Per-IP submission threshold |
 | RATE_LIMIT_MAX_PER_WIDGET | No | Per-widget submission threshold |
 | GEO_PROVIDER_TIMEOUT_MS | No | Geolocation provider timeout |
-| SMTP_HOST / SMTP_PORT | No | SMTP connection |
+| SMTP_HOST / SMTP_PORT | No | SMTP connection (local default: Mailpit `localhost:1025`) |
+| SMTP_SECURE / SMTP_USER / SMTP_PASS | No | Optional TLS and authentication for production SMTP providers |
 | SMTP_FROM | No | Notification sender address |
 | GEMINI_API_KEY | No | Enables Gemini-backed workflows |
-| GEMINI_MODEL | No | Gemini model identifier |
-| AI_DAILY_TENANT_LIMIT | No | Configured daily tenant AI limit |
-| AI_TIMEOUT_MS | No | AI request timeout |
-| AI_SPAM_THRESHOLD | No | Spam classification threshold |
+| GEMINI_MODEL | No | Gemini model identifier (default: `gemini-3.5-flash-lite`) |
+| AI_DAILY_TENANT_LIMIT | No | Configured daily tenant AI limit (default: `50`) |
+| AI_TIMEOUT_MS | No | AI request timeout (default: `12000`) |
+| AI_SPAM_THRESHOLD | No | Spam classification threshold (default: `0.7`) |
 | UPSTASH_REDIS_REST_URL | No | Optional Upstash Redis endpoint |
 | UPSTASH_REDIS_REST_TOKEN | No | Optional Upstash Redis credential |
 
-AI is optional. Without a Gemini key, AI endpoints report that the feature is not configured; manual widget creation and non-AI workflows remain available. Keep Gemini and Redis credentials on the server—never expose them through Vite client variables.
+See `backend/.env.production.example` for a production deployment template. AI is optional. Without a Gemini key, AI endpoints report that the feature is not configured; manual widget creation and non-AI workflows remain available. Keep Gemini and Redis credentials on the server—never expose them through Vite client variables.
 
 ## Development commands
 
@@ -334,7 +337,7 @@ Install Chromium and run browser tests:
     npx playwright install chromium
     npm run test:e2e
 
-The Playwright configuration starts the API, dashboard, and customer-site processes when they are not already running. Configure the local database and environment before running E2E tests. The browser scenarios cover prompt-to-widget UI behavior and a cross-origin widget submission / spam-triage journey.
+- The Playwright configuration starts the API, dashboard, and customer-site processes when they are not already running. Configure the local database and environment before running E2E tests. The browser scenarios cover prompt-to-widget UI behavior, a cross-origin widget submission / spam-triage journey, and the self-serve onboarding flow (`EmbedModal`, `/w/:widgetId`, and `/sandbox/:widgetId`).
 
 See [EVIDENCE.md](./EVIDENCE.md) for the project's recorded verification evidence. It records what was run during development; a new environment should rerun the relevant commands rather than assume those results will reproduce automatically.
 
@@ -451,7 +454,7 @@ This README is an engineering guide to the current repository. It is not a secur
 - Mailpit is a local email sink. Production email delivery requires a real SMTP provider.
 - AI features require Gemini credentials and may be unavailable because of configuration, provider errors, timeouts, or usage limits.
 - Submission AI triage is scheduled in the application process. There is no durable external job queue for those jobs in this repository; a process restart can interrupt in-flight background work.
-- Redis is optional in local configuration. Review quota behavior and configure a reliable shared counter before relying on strict concurrent production quota enforcement.
+- Redis is optional in local configuration. When Redis is unavailable, daily AI quota falls back to a PostgreSQL transaction using `pg_advisory_xact_lock` and a `pending` reservation row so concurrent requests cannot race past the daily cap.
 - Geolocation depends on external providers and may return no location when those providers are unavailable.
 - The capstone manifest and local scripts support evaluation and development workflows; they are not a complete infrastructure-as-code deployment specification.
 

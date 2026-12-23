@@ -1,6 +1,24 @@
 import "dotenv/config";
 import { z } from "zod";
 
+const optionalNonEmpty = z.preprocess(
+  (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+  z.string().min(1).optional(),
+);
+
+const optionalUrl = z.preprocess(
+  (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+  z.string().url().optional(),
+);
+
+const optionalBool = z.preprocess(
+  (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+  z
+    .enum(["true", "false"])
+    .transform((v) => v === "true")
+    .optional(),
+);
+
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().default(4000),
@@ -9,7 +27,7 @@ const envSchema = z.object({
   JWT_EXPIRES_IN: z.string().default("7d"),
   FRONTEND_URL: z.string().default("http://localhost:5173"),
   PUBLIC_API_URL: z.string().default("http://localhost:4000"),
-  PUBLIC_APP_URL: z.string().url().optional(),
+  PUBLIC_APP_URL: optionalUrl,
   TRUST_PROXY: z.coerce.number().int().min(0).default(1),
 
   RATE_LIMIT_WINDOW_MS: z.coerce.number().default(60_000),
@@ -19,7 +37,13 @@ const envSchema = z.object({
   GEO_PROVIDER_TIMEOUT_MS: z.coerce.number().default(2000),
   SMTP_HOST: z.string().default("localhost"),
   SMTP_PORT: z.coerce.number().default(1025),
+  SMTP_SECURE: optionalBool,
+  SMTP_USER: optionalNonEmpty,
+  SMTP_PASS: optionalNonEmpty,
   SMTP_FROM: z.string().default("no-reply@widget-platform.local"),
+
+  UPSTASH_REDIS_REST_URL: optionalUrl,
+  UPSTASH_REDIS_REST_TOKEN: optionalNonEmpty,
 
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),

@@ -11,15 +11,31 @@ base_url: http://localhost:4000
 frontend_url: http://localhost:5173
 
 endpoints:
+  # Auth & account
   - method: POST
     path: /api/auth/register
   - method: POST
     path: /api/auth/login
+  - method: POST
+    path: /api/auth/forgot-password
+  - method: POST
+    path: /api/auth/reset-password
+  - method: PATCH
+    path: /api/auth/me
+    auth: bearer
+  - method: POST
+    path: /api/auth/change-password
+    auth: bearer
+
+  # Widgets & public delivery
   - method: GET
     path: /api/widgets
     auth: bearer
   - method: POST
     path: /api/widgets
+    auth: bearer
+  - method: GET
+    path: /api/widgets/:id
     auth: bearer
   - method: PATCH
     path: /api/widgets/:id
@@ -33,9 +49,15 @@ endpoints:
   - method: GET
     path: /widget.js
   - method: GET
+    path: /widget.v1.js
+  - method: GET
     path: /api/widgets/:id/config
+
+  # Public submissions
   - method: POST
     path: /api/submissions
+
+  # Dashboard analytics & triage inbox
   - method: GET
     path: /api/dashboard/stats
     auth: bearer
@@ -43,5 +65,34 @@ endpoints:
     path: /api/dashboard/geo-breakdown
     auth: bearer
   - method: GET
+    path: /api/dashboard/device-breakdown
+    auth: bearer
+  - method: GET
     path: /api/dashboard/submissions
+    auth: bearer
+  - method: PATCH
+    path: /api/dashboard/submissions/:id/spam
+    auth: bearer
+  - method: POST
+    path: /api/dashboard/submissions/:id/recheck-spam
+    auth: bearer
+  - method: POST
+    path: /api/dashboard/submissions/:id/generate-draft
+    auth: bearer
+  - method: PATCH
+    path: /api/dashboard/submissions/:id/draft
+    auth: bearer
+
+  # AI features & metering
+  - method: POST
+    path: /api/ai/generate-widget
+    auth: bearer
+  - method: GET
+    path: /api/ai/usage
+    auth: bearer
+  - method: POST
+    path: /api/ai/insights
+    auth: bearer
+  - method: GET
+    path: /api/ai/insights/latest
     auth: bearer

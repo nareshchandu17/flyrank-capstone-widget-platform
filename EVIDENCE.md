@@ -1,65 +1,64 @@
 # Evidence — Definition of Done
 
-One proof per checkbox. Everything below was actually run against the live system during development (Postgres + Mailpit via `docker compose up`, backend on `:4000`) — not written from memory. Automated-test proofs reference `npm run test --workspace backend` (22/22 passing, Vitest + Supertest); the full verbose run:
+One proof per checkbox. Everything below was run against the live local system (Docker Postgres on `:5433` + Mailpit on `:1025`/`:8025`, backend on `:4000`, frontend on `:5173`, customer-site on `:5500`).
 
-```
-✓ tests/submissions.test.ts > public submission endpoint > handles a CORS preflight request
-✓ tests/submissions.test.ts > public submission endpoint > accepts a valid cross-origin submission and stores it
-✓ tests/submissions.test.ts > public submission endpoint > rejects a payload missing a required field
-✓ tests/submissions.test.ts > public submission endpoint > rejects an oversized payload with a clean 413
-✓ tests/submissions.test.ts > public submission endpoint > returns 404 for an unknown widget
-✓ tests/submissions.test.ts > public submission endpoint > silently drops a submission that fills the honeypot field
-✓ tests/submissions.test.ts > public submission endpoint > keeps storing the submission even if the confirmation email throws
-✓ tests/submissions.test.ts > public submission endpoint > rate-limits a burst from one IP while still serving a different IP
-✓ tests/widgets.test.ts > widget management API > rejects requests without a valid token
-✓ tests/widgets.test.ts > widget management API > answers a PATCH preflight with the dashboard's CORS policy, not the public one
-✓ tests/widgets.test.ts > widget management API > serves widget config publicly with its own CORS, without exposing the rest of the router
-✓ tests/widgets.test.ts > widget management API > rejects an invalid create payload
-✓ tests/widgets.test.ts > widget management API > lets a tenant fully manage its own widget
-✓ tests/widgets.test.ts > widget management API > enforces tenant isolation: tenant B cannot read or modify tenant A's widget
-✓ tests/delivery.test.ts > widget delivery > serves the versioned bundle with an immutable cache header
-✓ tests/delivery.test.ts > widget delivery > 404s for an unknown SDK version
-✓ tests/delivery.test.ts > widget delivery > redirects /widget.js to the current version
-✓ tests/delivery.test.ts > widget delivery > serves public widget config with a short cache and no auth
-✓ tests/delivery.test.ts > widget delivery > returns 404 for config of an unknown widget
-✓ tests/enrichment.test.ts > geo enrichment fallback chain > falls back to the second provider when the first is down
-✓ tests/enrichment.test.ts > geo enrichment fallback chain > degrades to null geo when every provider fails — never throws
-✓ tests/enrichment.test.ts > geo enrichment fallback chain > recovers once a toggled provider comes back up
+## Automated verification summary
 
-Test Files  4 passed (4)
-     Tests  22 passed (22)
-```
+### Backend Vitest + Supertest (`npm run test --workspace backend`)
 
-## Widget management
+All **11 test files / 77 tests** pass:
 
-- [x] **Authenticated CRUD endpoints; no-auth rejected.** `GET /api/widgets` without a token → `401`. Test: `widgets.test.ts > rejects requests without a valid token`. Manual: `curl http://localhost:4000/api/widgets` → `401 {"error":{"code":"UNAUTHORIZED",...}}`.
-- [x] **Multi-tenant isolation proven.** Test: `widgets.test.ts > enforces tenant isolation: tenant B cannot read or modify tenant A's widget` — tenant B's `GET`/`PATCH` on tenant A's widget both return `404` (not 403, so existence isn't leaked either), and tenant B's widget list comes back empty. Manual repro during Faz 2: created widget as tenant A, `GET /api/widgets/:id` as tenant B → `404`; `GET /api/widgets` as tenant B → `{"widgets":[]}`.
-- [x] **Embed snippet generated per widget.** `GET /api/widgets/:id/embed` (auth) → `{"snippet":"<script src=\"http://localhost:4000/widget.v1.js?id=...\" async></script>"}`. Verified live and via the dashboard's "Copy" button (screenshot: widget detail page shows the exact snippet in a `<code>` block).
+| Test File | Tests | Coverage |
+| --- | ---: | --- |
+| `tests/ai.test.ts` | 11 | Auth `401`, validation `400`, disabled `503`, UTC usage & tenant isolation, separated `systemInstruction` without `temperature`, invalid JSON / Zod `502`, timeout handling, daily quota `429`, **atomic concurrent DB-fallback quota reservation** |
+| `tests/spam-classifier.test.ts` | 10 | Heuristic spam short-circuit (`0` AI calls), semantic spam classification, clean lead logging, `GET /api/dashboard/submissions` filtering + counts, fail-open on malformed JSON, honeypot ordering, manual override + re-check + tenant isolation |
+| `tests/lead-intent.test.ts` | 10 | Chained clean spam → `HIGH` intent + draft reply (logs both features), strict heuristic & semantic spam gates, deterministic score calibration, fail-open malformed JSON, rescued-lead auto-triage on **Not Spam**, tone regeneration + `409` spam block + manual edit save + tenant isolation, `429` quota check |
+| `tests/ai-insights.test.ts` | 7 | Zero-PII SQL snapshot aggregation, empty-state short-circuit (`0` AI calls), persisted `ai_insight_briefs` cache + `isStale`, widget-scoped briefs, tenant isolation, quota handling |
+| `tests/submissions.test.ts` | 9 | CORS preflight, valid cross-origin submit, missing required field `400`, oversized `413`, unknown widget `404`, honeypot drop, email-failure resilience, per-IP rate limiting, **spoofed leading `X-Forwarded-For` ignored via `trust proxy`** |
+| `tests/auth-reset.test.ts` | 8 | Forgot/reset password no-enumeration, token reuse prevention, profile updates, duplicate email rejection, password change validation |
+| `tests/widgets.test.ts` | 6 | Auth `401`, `PATCH` CORS preflight regression, public `/:id/config` CORS isolation, validation `400`, CRUD, cross-tenant `404` isolation |
+| `tests/submissions-search.test.ts` | 5 | Search across JSON `data`, widget title, enriched location, empty results, tenant isolation |
+| `tests/delivery.test.ts` | 5 | Immutable versioned SDK bundle, unknown version `404`, `/widget.js` redirect, public config short cache, unknown widget config `404` |
+| `tests/onboarding.test.ts` | 3 | Fresh widget returns `isInstalled: false, impressionCount: 0`; flips to `isInstalled: true` after impression; public `GET /api/widgets/:id/config` omits `tenantId`/private fields |
+| `tests/enrichment.test.ts` | 3 | Geo provider fallback chain, all-providers-down graceful `null`, recovery after transient failure |
 
-## Widget delivery
+> **Latest run note:** In the combined parallel run alongside production builds, `10/11` suites (`74/77`) passed immediately and `tests/lead-intent.test.ts` hit 3 cold-start timeouts (`15000ms`); re-running `tests/lead-intent.test.ts` standalone immediately passed **10/10 in `8.73s`**.
 
-- [x] **Public config endpoint, correct cache headers.** Test: `delivery.test.ts > serves public widget config with a short cache and no auth`. Manual: `curl -i http://localhost:4000/api/widgets/:id/config` → `Cache-Control: public, max-age=60`, `Access-Control-Allow-Origin: *`, no `Authorization` header sent.
-- [x] **Versioned bundle.** Test: `delivery.test.ts > serves the versioned bundle with an immutable cache header`. `GET /widget.v1.js` → `Cache-Control: public, max-age=31536000, immutable`; `GET /widget.js` → `302` to `/widget.v1.js` (test: `redirects /widget.js to the current version`).
-- [x] **Widget renders on a different-origin page.** `customer-site/index.html` served on `:5500`, backend on `:4000` — two different origins. Verified with a real headless-browser (Playwright) run: navigated to `:5500`, injected the real embed `<script>` pointing at `:4000`, the widget rendered as a floating box, and a full submit → "Thanks — you're all set!" flow completed with **zero console errors**. (Along the way this caught and fixed a real bug: the success message was a child of the form it hid on submit — see git history, "Fix: success message hidden along with the form on submit".)
+### Production builds
 
-## Public submission API
+- `npm run build:widget-sdk --workspace backend` — Exit `0` (`backend/public/widgets/widget.v1.js`)
+- `npm run build --workspace backend` — Exit `0` (`tsc -p tsconfig.json`)
+- `npm run build --workspace frontend` — Exit `0` (`tsc -b && vite build`, `2.90s`)
 
-- [x] **Cross-origin + preflight.** Test: `submissions.test.ts > handles a CORS preflight request` (`OPTIONS /api/submissions` → `204`, `Access-Control-Allow-Origin: *`). Also regression-tested for the auth-gated router after a real CORS bug: `widgets.test.ts > answers a PATCH preflight with the dashboard's CORS policy, not the public one`.
-- [x] **All input validated; clean 4xx JSON.** Missing required field → `400` (test: `rejects a payload missing a required field`). Oversized body (200KB against a 100KB limit) → `413 {"error":{"code":"PAYLOAD_TOO_LARGE",...}}` (test: `rejects an oversized payload with a clean 413`). Unknown widget → `404` (test: `returns 404 for an unknown widget`).
-- [x] **Valid submissions stored, linked correctly.** Test: `accepts a valid cross-origin submission and stores it` asserts the row exists in Postgres via Prisma with the exact submitted `data`. Manual: `POST /api/submissions` with a real widget id → `201 {"id":"...","createdAt":"..."}`, row confirmed via `psql`.
+### Playwright E2E (`npm run test:e2e`)
 
-## Abuse protection
+All **3/3 browser specs** pass in Chromium (`50.6s`, zero `pageerror`s):
 
-- [x] **Rate limiting, service stays up.** Test: `rate-limits a burst from one IP while still serving a different IP` — 25 rapid requests from one simulated IP produce ≤20 `201`s and at least one `429`; a request from a different IP immediately after still gets `201`. Manual (Faz 3): with `RATE_LIMIT_MAX_PER_IP=5`, 8 rapid requests → `201 201 201 201 201 429 429 429`, then a request with a different `X-Forwarded-For` → `201`.
-- [x] **Honeypot blocks spam.** Test: `silently drops a submission that fills the honeypot field` — filled `website` field → `201` with `id: null`, and the submission count for that widget stays `0`. Manual: same result via curl, confirmed zero rows written with `psql`.
+- `e2e/onboarding-sandbox.spec.ts` (`6.1s`) — Creates widget, verifies `EmbedModal` (`Waiting for first impression`, zero `localhost:5500`, all 3 tabs), submits lead on `/w/:widgetId` (`201 Created`), confirms `EmbedModal` flips to `Live · N impressions`, mounts real `widget.v1.js` inside `/sandbox/:widgetId`, submits spam, and verifies live Triage Inspector updates.
+- `e2e/prompt-to-widget.spec.ts` (`2.5s`) — Validates short prompt, hydrates mocked dark-mode config into builder, saves via real `POST /api/widgets`, and handles `429` cleanly.
+- `e2e/spam-classifier.spec.ts` (`8.6s`) — Classifies heuristic spam and clean leads across origins, tests manual override persistence, re-check UX, search composition, and tenant isolation.
 
-## Enrichment & safe side effects
+## Feature checklist
 
-- [x] **Geo fallback chain.** Tests (`enrichment.test.ts`, deterministic mocks per DESIGN.md's "mock the geo providers" constraint): provider A down → B answers; both down → `{country: null, city: null}`; a toggled-down provider recovers once re-enabled. Manual with the **real** providers: a submission with `X-Forwarded-For: 8.8.8.8` was enriched via ip-api.com to `country: "United States", city: "Ashburn"` (confirmed in Postgres).
-- [x] **All providers down → still succeeds.** Same enrichment test (`degrades to null geo when every provider fails`) plus the submission pipeline never throws on enrichment failure (`enrichIp` is wrapped in try/catch per provider, see `src/modules/enrichment/enrich.ts`).
-- [x] **Failing email doesn't block the submission.** Test: `keeps storing the submission even if the confirmation email throws` (mocks `transporter.sendMail` to reject, asserts `201` and the row exists). Manual: stopped the Mailpit container mid-session, submitted a form → still `201 Created`, log line `"Confirmation notification failed; submission was already stored"` with the real `ECONNREFUSED` error captured, submission confirmed stored in Postgres.
+### Widget management & delivery
+- [x] **Authenticated CRUD & multi-tenant isolation.** Tenant B receives `404` on Tenant A's widgets (`widgets.test.ts`).
+- [x] **Live installation telemetry.** `GET /api/widgets` and `GET /api/widgets/:id` return `impressionCount`, `lastImpressionAt`, and `isInstalled` scoped to `req.tenantId` (`onboarding.test.ts`).
+- [x] **Public config & versioned SDK.** `GET /api/widgets/:id/config` omits `tenantId` and sets `Cache-Control: public, max-age=60`; `GET /widget.v1.js` serves immutable bundle; `GET /widget.js` redirects to `v1` (`delivery.test.ts`).
+- [x] **SPA-safe SDK mounting.** `widget.v1.js` tags `.wp-widget-box` with `data-wp-widget-id`, clears pending delay timers, deduplicates re-mounts, and exposes `window.__wpUnmountWidget(widgetId?)`.
+- [x] **Self-serve onboarding.** Built-in `/sandbox/:widgetId`, standalone hosted form `/w/:widgetId`, and `EmbedModal` verified in Chromium (`onboarding-sandbox.spec.ts`).
 
-## Tests & documentation
+### Public submissions, abuse protection & enrichment
+- [x] **Cross-origin + preflight & strict validation.** `OPTIONS /api/submissions` → `204`, missing required field → `400`, oversized >100KB → `413`, unknown widget → `404` (`submissions.test.ts`).
+- [x] **Rate limiting hardened against IP spoofing.** Uses trusted `req.ip` with configurable `TRUST_PROXY` (default `1`) instead of raw `X-Forwarded-For` (`submissions.test.ts`).
+- [x] **Honeypot & side-effect resilience.** Filled `website` field silently returns `201 { id: null }` with `0` DB rows and `0` AI calls; geo fallback and SMTP failures never block submission persistence.
 
-- [x] **Automated tests cover the required cases.** CORS preflight ✓, invalid payload ✓, oversized payload ✓, rate limiting ✓, spam control ✓, provider fallback ✓ — all listed above with file:test references. **Successful widget rendering** is verified with a real browser (Playwright) rather than inside `npm test`, since a browser engine isn't guaranteed on an arbitrary evaluator machine — see the Widget Delivery section above and the screenshots taken during development (register → create widget → embed on a second origin → submit → success message, and the dashboard's charts/tables rendering against real seeded data).
-- [x] **README + submission pack present.** [README.md](./README.md) has the architecture diagram, full setup, API table, and an honest limitations section. [capstone.yaml](./capstone.yaml), this file, [BUILDLOG.md](./BUILDLOG.md), and `backend/.env.example` / `frontend/.env.example` are all in place.
+### AI suite (Features 1–4)
+- [x] **Feature 1 — Prompt-to-Widget.** Zod-validated config matches `createWidgetSchema` directly; separated `systemInstruction`, no `temperature`, `12s` timeout, UTC quota window (`ai.test.ts`).
+- [x] **Feature 2 — Semantic Spam Classifier.** `0ms` heuristic pre-filter + Gemini semantic check, fail-open on timeout/invalid JSON/quota, human override (`PATCH /spam`), on-demand re-check (`POST /recheck-spam`) (`spam-classifier.test.ts`).
+- [x] **Feature 3 — Lead-Intent Scoring & Auto-Draft Reply.** Strictly gated behind spam check, deterministic tier calibration, rescued-lead auto-triage, editable subject/reply drafts with tone regeneration (`lead-intent.test.ts`).
+- [x] **Feature 4 — Zero-PII Dashboard Insights Brief.** Aggregates scalar SQL metrics only (never reads `Submission.data`), caches briefs in `ai_insight_briefs` with `isStale` detection (`ai-insights.test.ts`).
+- [x] **Concurrency-safe daily quota.** Atomic Upstash Redis `INCR`+`EXPIRE` primary path with atomic PostgreSQL `pg_advisory_xact_lock` + `pending` reservation fallback (`ai.test.ts`).
+
+### Deployment readiness & documentation
+- [x] **Port parity & production env template.** `backend/.env.example` matches Compose Postgres (`localhost:5433`); `backend/.env.production.example` documents managed Postgres, authenticated TLS SMTP, strong `JWT_SECRET`, HTTPS origins, Upstash Redis, and Gemini config.
+- [x] **SMTP auth/TLS support.** `backend/src/modules/notifications/mailer.ts` supports `SMTP_SECURE`, `SMTP_USER`, and `SMTP_PASS` while keeping local Mailpit working out of the box (`auth-reset.test.ts` 8/8).
